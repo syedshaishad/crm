@@ -2,8 +2,9 @@
 
 This is a **single-tenant, self-hosted Laravel CRM**. Each buyer gets an independent
 install: own files, own database (MySQL/MariaDB or a single SQLite file), own
-users/data. There is **no SaaS, no multi-tenancy, no shared database, and no
-dependency on any vendor server**.
+users/data. There is **no SaaS, no multi-tenancy and no shared database**. The
+only vendor contact is licence activation/check-in and (optionally) update
+delivery; business data never leaves the buyer's server.
 
 ## 1. Sell / deliver
 - Ship the release zip (`crm-v1.0.0.zip`). It bundles `vendor/` and excludes
@@ -19,12 +20,16 @@ dependency on any vendor server**.
    leave `database/database.sqlite` as the file path (the installer creates it;
    the containing folder must be writable). SQLite needs no database server and
    suits a single small team; MySQL is better for heavier concurrent use.
-2. Upload zip to `/home/USER/crm-app`, extract. `composer install --no-dev -o` via
-   cPanel Terminal/SSH (or upload a pre-built `vendor/` from your machine).
+2. Upload zip to `/home/USER/crm-app`, extract. Release zips already bundle
+   `vendor/`, so no Composer run is needed; for a source checkout run
+   `composer install --no-dev -o` on the server (or upload a pre-built `vendor/`).
 3. Copy `crm-app/public/*` → `public_html/` (or point addon domain at `crm-app/public/`).
 4. If copied, edit `public_html/index.php` so it loads `/home/USER/crm-app`.
-5. Visit `https://domain/install` and follow the 7-step wizard:
-   requirements → database → admin → company → mail/SMTP → Razorpay/GST/storage → finish.
+5. Visit `https://domain/install` and follow the wizard:
+   requirements → database → admin → company → mail/SMTP → Razorpay/GST/storage
+   → **licence activation** → finish. The wizard cannot finish without a valid
+   licence key (and the per-order API credentials if this copy was not
+   pre-provisioned with them).
 6. Installer writes `.env`, runs migrations, creates admin, links storage,
     then writes `storage/framework/installed.lock` and locks itself.
 7. If you enable online payments, set **both** Razorpay keys *and*
@@ -37,11 +42,11 @@ Set one cron entry so `invoices:mark-overdue` runs daily (cPanel → Cron Jobs):
 `php /home/USER/crm-app/artisan schedule:run >> /dev/null 2>&1`
 (Run every minute; Laravel schedules the daily job itself.)
 
-## 3. White-label per customer
+## 4. White-label per customer
 Settings → Branding: company name, logo, favicon, brand colors, address, GSTIN,
 invoice prefix/footer/logo, mail sender, login heading. Nothing is hard-coded.
 
-## 4. Licensing (Licensify server)
+## 5. Licensing (Licensify server)
 - Activation is mandatory in the installer's final step. The app activates
   against `LICENSE_SERVER_URL` (default `https://license.shaishad.com`) with
   the product code and the reseller's API credentials; there is no open mode.
@@ -54,7 +59,7 @@ invoice prefix/footer/logo, mail sender, login heading. Nothing is hard-coded.
   Note the honest limit: whoever roots the server can tamper with the code —
   this is a deterrent, not DRM.
 
-## 5. Updates
+## 6. Updates
 - **Automatic:** Settings → Updates → *Check for updates*. The license server
   returns the latest release for your license and whether this install may run
   it (PHP/Laravel minimums, major-series cover). *Download & install* fetches a
@@ -68,15 +73,17 @@ invoice prefix/footer/logo, mail sender, login heading. Nothing is hard-coded.
   The public signing key is pinned in `config/trust_root.php`; no `.env` switch
   can disable that check.
 
-## 6. Module toggles
+## 7. Module toggles
 `config/modules.php` lists the bundled modules (Clients/Projects/Tasks/Leads/
 Proposals/Invoices/Payments/Expenses/Reports/Documents/Settings/Branding).
 It is informational — hiding a module is done by removing its nav entry, not
 by config alone.
 
-## 7. Requirements
-PHP ≥ 8.2, extensions: openssl, pdo, mbstring, tokenizer, xml, ctype,
-json, bcmath, fileinfo, plus `pdo_mysql` (MySQL install) or `pdo_sqlite`
-(SQLite install). Writable: `storage/`, `bootstrap/cache`, and — for SQLite —
-the folder holding the database file.
+## 8. Requirements
+PHP ≥ 8.2, extensions: openssl, sodium, pdo, mbstring, tokenizer, xml, ctype,
+json, bcmath, fileinfo, and `ZipArchive` (ext-zip) for updates, plus `pdo_mysql`
+(MySQL install) or `pdo_sqlite` (SQLite install). Writable: `storage/`,
+`bootstrap/cache`, `public/storage` and — for SQLite — the folder holding the
+database file. Outbound HTTPS to `license.shaishad.com` is required for
+activation and hourly check-ins.
 

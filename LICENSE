@@ -1,0 +1,57 @@
+Shaishad & Co. CRM — Proprietary Licence
+========================================
+
+Copyright (c) 2026 Shaishad & Co. All rights reserved.
+
+This repository, including the CRM application source tree and the demo
+screenshots, is proprietary software. It is made publicly readable so that
+customers and prospective customers can review the code, verify claims, report
+defects and follow development. Public readability is not a licence grant.
+
+1. Licence grant
+
+   A paid licence grants the licensee a non-exclusive, non-transferable right
+   to install and use one copy of the software for one production installation
+   for the term stated in the order. The number of installations, domains,
+   users and support entitlements are those recorded against the licence key.
+
+2. Restrictions
+
+   Without a valid licence, no right is granted to use, deploy, host, copy
+   (other than as technically necessary to view this repository), modify,
+   adapt, merge, publish, distribute, sublicense, resell, rent, lease or create
+   derivative works of the software. Licence keys, activation credentials and
+   signed update packages may not be shared, published or circumvented.
+
+3. Source availability
+
+   The presence of source code in a public repository does not place it in the
+   public domain and does not grant an open-source licence. No licence is
+   granted under any copyleft or permissive terms by implication, estoppel or
+   otherwise.
+
+4. Ownership
+
+   Shaishad & Co. retains all right, title and interest in the software,
+   including all intellectual property rights. Third-party components included
+   in `vendor/` or downloaded by Composer remain under their own licences.
+
+5. Updates and support
+
+   Access to updates and support is limited to the period and scope recorded
+   against the licence. Update packages are signed; only packages signed by the
+   pinned release key are accepted.
+
+6. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+7. Governing terms
+
+   This file summarises the proprietary position. The licence agreement issued
+   with your order governs where it differs from this notice. For licensing
+   questions, use https://license.shaishad.com/support.
