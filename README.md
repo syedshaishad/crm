@@ -19,7 +19,9 @@
 
 </div>
 
-![Shaishad & Co. CRM dashboard](landing-screenshots/web/01-dashboard.webp)
+[![Shaishad & Co. CRM — self-hosted dashboard](landing-screenshots/readme-hero.webp)](landing-screenshots/readme-hero.png)
+
+<p align="center"><sub>Dashboard — outstanding, collections, pipeline and weekly performance in one view.</sub></p>
 
 ---
 
