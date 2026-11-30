@@ -162,6 +162,8 @@ DB_DATABASE=/absolute/path/to/crm/CRM/database/database.sqlite
 
 > There is **no demo seeder** in this repository. The installer creates the first administrator account; demo data is not shipped. If you run `php artisan migrate` manually, you will still need the installer (or your own user) to sign in.
 
+Prefer a specific host? The documentation has step-by-step guides for [Docker](https://docs.shaishad.com/docs/docker-installation), [cPanel shared hosting](https://docs.shaishad.com/docs/cpanel-shared-hosting-installation), [Ubuntu VPS](https://docs.shaishad.com/docs/ubuntu-vps-installation) and [dedicated servers](https://docs.shaishad.com/docs/dedicated-server-installation).
+
 ## After installation
 
 **1. Schedule Laravel's scheduler** (overdue invoices, recurring documents, reminders, scheduled reports):
