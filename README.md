@@ -91,11 +91,13 @@ Client portal (invoices, proposals, work, documents, requests, statements, recei
 
 All screenshots come from the demo workspace. Click any image for the full-size PNG, or open the [browsable gallery](landing-screenshots/index.html) / [contact sheet](landing-screenshots/contact-sheet.png).
 
-| Billing & GST | Sales pipeline | Projects & work |
-|:---:|:---:|:---:|
-| [![Invoices](landing-screenshots/web/12-invoices.webp)](landing-screenshots/12-invoices.png) | [![Leads](landing-screenshots/web/06-leads.webp)](landing-screenshots/06-leads.png) | [![Projects](landing-screenshots/web/09-projects.webp)](landing-screenshots/09-projects.png) |
-| **Reports** | **HR & payroll** | **Client portal** |
-| [![Reports](landing-screenshots/web/25-reports-overview.webp)](landing-screenshots/25-reports-overview.png) | [![HR](landing-screenshots/web/30-hr-overview.webp)](landing-screenshots/30-hr-overview.png) | [![Client portal](landing-screenshots/web/40-client-portal.webp)](landing-screenshots/40-client-portal.png) |
+| Billing & GST | Sales pipeline |
+|:---:|:---:|
+| [![Invoices](landing-screenshots/web/12-invoices.webp)](landing-screenshots/12-invoices.png) | [![Leads](landing-screenshots/web/06-leads.webp)](landing-screenshots/06-leads.png) |
+| **Projects & work** | **Reports** |
+| [![Projects](landing-screenshots/web/09-projects.webp)](landing-screenshots/09-projects.png) | [![Reports](landing-screenshots/web/25-reports-overview.webp)](landing-screenshots/25-reports-overview.png) |
+| **HR & payroll** | **Client portal** |
+| [![HR](landing-screenshots/web/30-hr-overview.webp)](landing-screenshots/30-hr-overview.png) | [![Client portal](landing-screenshots/web/40-client-portal.webp)](landing-screenshots/40-client-portal.png) |
 
 The folder contains **41 screenshots** at 3200×2000, with web-ready 1600×1000 WebP copies in [`landing-screenshots/web/`](landing-screenshots/web/).
 
