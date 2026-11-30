@@ -56,6 +56,14 @@
     Verification is still mandatory and cannot be switched off. Six more tests
     (34 total / 130 assertions).
 
+- Dependency security refresh (no application changes required):
+  - `laravel/framework` 12.69.2 → 12.74.0, `symfony/http-foundation`
+    7.4.18 → 7.4.25, `league/commonmark` 2.10.1 → 2.10.10 and
+    `web-token/jwt-library` 4.2.3 → 4.3.0 (the last one behind VAPID Web Push);
+  - `composer audit` reports no advisories (previously 30 across 8 packages),
+    and GitHub's Dependabot alerts for the default branch are cleared;
+  - full suite still green — 34 tests / 130 assertions.
+
 - AiSensy WhatsApp integration:
   - the existing Meta Cloud API sender is now a dispatcher with two providers.
     `Settings → Integrations` has an **Active provider** switch; only the

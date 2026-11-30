@@ -317,7 +317,7 @@ Domain code is grouped under `CRM/modules/<Name>/` with its own HTTP controllers
 
 ## Security
 
-- Report vulnerabilities privately through [GitHub private vulnerability reporting](https://github.com/syedshaishad/crm/security/advisories/new) or the [support channel](https://license.shaishad.com/support) — please do not open a public issue with exploit details.
+- Report vulnerabilities privately through [GitHub private vulnerability reporting](https://github.com/syedshaishad/crm/security/advisories/new) or the [support channel](https://license.shaishad.com/support) — please do not open a public issue with exploit details. [SECURITY.md](SECURITY.md) lists supported versions, scope, response targets and safe harbour.
 - Keep `APP_DEBUG=false` and the document root on `public/` in production.
 - Licence certificates, installation IDs and `.env` files are per-install secrets; never commit or share them.
 - Update packages are only accepted with a valid signature from the key pinned in `config/trust_root.php`.
