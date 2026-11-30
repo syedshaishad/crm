@@ -136,9 +136,11 @@ class LicensifyClient
         $canonical = $this->canonical($method, '/api/v1'.$path, $qs, hash('sha256', $json), $ts, $nonce);
         $url = $base.$path.($qs !== '' ? '?'.$qs : '');
         try {
-            // TLS verification is always on (Laravel's default). No env
+            // TLS verification is always on. The bundle is supplied explicitly
+            // because a bare cURL build has no system trust store; no env
             // switch can downgrade this channel.
             $pending = Http::timeout($this->timeout)
+                ->withOptions(['verify' => TlsTrust::verify()])
                 ->withHeaders([
                     'X-License-Key' => $this->apiKey,
                     'X-License-Timestamp' => $ts,
@@ -148,7 +150,7 @@ class LicensifyClient
                 ]);
             $res = $method === 'GET' ? $pending->get($url) : $pending->withBody($json, 'application/json')->post($url);
         } catch (\Throwable $e) {
-            throw new LicensifyException('License server unreachable: '.$e->getMessage());
+            throw new LicensifyException(self::transportError($e));
         }
         $data = null;
         try {
@@ -183,6 +185,29 @@ class LicensifyClient
         }
 
         return $data;
+    }
+
+    /**
+     * Turn a Guzzle/cURL failure into something an installer can act on.
+     * Certificate problems are overwhelmingly "this host has no CA bundle",
+     * not "the vendor is compromised", so say so instead of echoing curl.
+     */
+    protected static function transportError(\Throwable $e): string
+    {
+        $raw = $e->getMessage();
+
+        $tls = preg_match(
+            '/cURL error (35|51|58|59|60|77|83|90|91)\b|SSL certificate problem|certificate verify failed|unable to get local issuer certificate|self[- ]signed certificate/i',
+            $raw
+        ) === 1;
+
+        if ($tls) {
+            return 'License server TLS certificate could not be verified on this server. '
+                .'It has no usable CA bundle: install current CA certificates, or point curl.cainfo '
+                .'at a valid cacert.pem, then retry.';
+        }
+
+        return 'License server unreachable: '.$raw;
     }
 
     /** Measure clock offset against the server (for replay-window skew). */

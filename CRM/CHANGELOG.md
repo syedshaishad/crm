@@ -46,7 +46,15 @@
   - added ten more PHPUnit tests (28 total / 111 assertions) covering forged
     keyrings, domain/installation binding, the grace cap, module claims, the
     unnamed-route gate, signed/unsigned/tampered/smuggled packages, unpinned
-    signers and the no-PHP-execution guarantee.
+    signers and the no-PHP-execution guarantee;
+  - outbound HTTPS (licence API and package download) now points cURL at the
+    Mozilla CA store bundled by `composer/ca-bundle`. A host without a system
+    trust store — most shared hosting and stock Windows PHP — no longer fails
+    activation with "cURL error 60: unable to get local issuer certificate";
+    host `curl.cainfo`/`SSL_CERT_FILE` settings still win, and a genuine
+    certificate failure now reports what to fix instead of echoing curl.
+    Verification is still mandatory and cannot be switched off. Six more tests
+    (34 total / 130 assertions).
 
 - AiSensy WhatsApp integration:
   - the existing Meta Cloud API sender is now a dispatcher with two providers.

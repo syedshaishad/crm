@@ -58,6 +58,12 @@ invoice prefix/footer/logo, mail sender, login heading. Nothing is hard-coded.
 - The app, token API and client portal fail closed when the licence is invalid.
   Note the honest limit: whoever roots the server can tamper with the code —
   this is a deterrent, not DRM.
+- TLS is always verified. Release packages bundle the Mozilla CA store
+  (`composer/ca-bundle`) and point cURL at it when the host has no system
+  trust store, so activation does not fail with "cURL error 60: unable to get
+  local issuer certificate". For a source install, make sure `composer install`
+  ran; any host can also set `curl.cainfo` in `php.ini` to a current
+  `cacert.pem`. Never disable certificate verification.
 
 ## 6. Updates
 - **Automatic:** Settings → Updates → *Check for updates*. The license server

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Log;
 use Modules\Licensing\LicenseManager;
 use Modules\Licensing\LicensifyClient;
 use Modules\Licensing\LicensifyException;
+use Modules\Licensing\TlsTrust;
 
 /**
  * Automatic updates through the Licensify server.
@@ -158,8 +159,11 @@ class ReleaseFeed
         @unlink($part);
 
         try {
-            // TLS verification is mandatory; no env switch can disable it.
-            $response = Http::timeout(600)->connectTimeout(15)->sink($part)->get($url);
+            // TLS verification is mandatory and uses the same bundle as the
+            // licence API; no env switch can disable it.
+            $response = Http::timeout(600)->connectTimeout(15)
+                ->withOptions(['verify' => TlsTrust::verify()])
+                ->sink($part)->get($url);
         } catch (\Throwable $e) {
             @unlink($part);
 

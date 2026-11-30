@@ -7,7 +7,7 @@
 [![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](https://docs.shaishad.com/docs/system-requirements)
 [![Laravel 12](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)](https://laravel.com)
 [![Version](https://img.shields.io/badge/version-1.0.0-4F46E5)](CRM/CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-28%20passing-2EA043)](CRM/tests)
+[![Tests](https://img.shields.io/badge/tests-34%20passing-2EA043)](CRM/tests)
 [![Licence](https://img.shields.io/badge/licence-commercial-111111)](LICENSE)
 
 [**Buy a licence**](https://license.shaishad.com/store/crm) ·
@@ -275,9 +275,9 @@ composer install
 php artisan test          # or: ./vendor/bin/phpunit   (Windows: .\vendor\bin\phpunit)
 ```
 
-The suite uses in-memory SQLite and does not touch your development database. It currently covers helpers, smoke tests, AiSensy, licence hardening (forged keyrings, domain/installation binding, grace caps, module claims, route gating) and update safety (signed/unsigned/tampered/smuggled packages, unpinned signers, no PHP execution).
+The suite uses in-memory SQLite and does not touch your development database. It currently covers helpers, smoke tests, AiSensy, licence hardening (forged keyrings, domain/installation binding, grace caps, module claims, route gating), update safety (signed/unsigned/tampered/smuggled packages, unpinned signers, no PHP execution) and outbound TLS trust (bundled CA store, certificate failures).
 
-**28 tests · 111 assertions.**
+**34 tests · 130 assertions.**
 
 ## Project structure
 
@@ -338,6 +338,9 @@ Yes, but the billing defaults are India-oriented (INR, GST, HSN, TDS). Tax rates
 
 **Do I need Composer or Node on the server?**
 No for release packages (they bundle `vendor/`). Composer is only needed for source installs. There is no Node build step.
+
+**Activation says "cURL error 60" or "TLS certificate could not be verified"?**
+That host has no usable CA trust store. Release packages bundle the Mozilla CA store (`composer/ca-bundle`) and use it automatically; if you run from source, run `composer install` so `composer/ca-bundle` is present, or set `curl.cainfo`/`openssl.cafile` in `php.ini` to a current `cacert.pem`. Do not disable TLS verification.
 
 **Can I use SQLite?**
 Yes — good for a small single-team install. Use MySQL/MariaDB for concurrent teams and larger datasets.
