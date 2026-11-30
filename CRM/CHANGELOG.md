@@ -64,6 +64,16 @@
     and GitHub's Dependabot alerts for the default branch are cleared;
   - full suite still green — 34 tests / 130 assertions.
 
+- Build and release hygiene:
+  - CI runs the full PHPUnit suite on PHP 8.2, 8.3 and 8.4, plus a MySQL 8 job
+    that migrates from scratch and rolls back, on every push and pull request
+    (`.github/workflows/tests.yml`). `laravel/pint` is pinned to 1.30.4 so the
+    lock file still installs on PHP 8.2 — newer Pint releases require PHP 8.3;
+  - `composer install` no longer runs `artisan key:generate --force`, so
+    installing dependencies can never rewrite a live `APP_KEY`. The installer
+    still generates the key on first run. Commits to `master` are signed with
+    an SSH key and the branch ruleset requires verified signatures.
+
 - AiSensy WhatsApp integration:
   - the existing Meta Cloud API sender is now a dispatcher with two providers.
     `Settings → Integrations` has an **Active provider** switch; only the
