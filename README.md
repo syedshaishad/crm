@@ -197,7 +197,7 @@ php artisan license:check     # shows the active licence and binding
 - Settings → Billing / Tax: invoice prefix, numbering, GST rates and CGST/SGST split.
 - Settings → Users: create staff accounts, assign roles, enable 2FA for admins.
 - Settings → Integrations: SMTP, Razorpay, WhatsApp, push notifications.
-- Back up `.env` and the database, and keep `deploy/keys/` (for release builders) offline.
+- Back up `.env` and the database. If you build your own releases, keep `CRM/deploy/keys/` offline and backed up.
 
 ## Integrations
 
@@ -209,7 +209,7 @@ Configure these in **Settings → Integrations** (and **Settings → Emails**). 
 | **Razorpay** | Online invoice payments and payment links | Set key ID, secret **and** webhook secret; unsigned webhooks are rejected |
 | **WhatsApp — Meta Cloud API** | Invoice nudges, nightly reminders, report messages | Needs phone number ID, access token and approved templates |
 | **WhatsApp — AiSensy** | Same flows through AiSensy API campaigns | API key is encrypted at rest; one campaign per message type |
-| **Web Push (VAPID)** | Browser/PWA notifications per device | Keys auto-generate on first use |
+| **Web Push (VAPID)** | Browser push notifications per device | Keys auto-generate on first use |
 | **API tokens & webhooks** | Build your own integrations | Settings → API; per-token scopes and delivery logs |
 
 Only the selected WhatsApp provider's fields are shown, and changing the provider switches every reminder, report and test send with it.
