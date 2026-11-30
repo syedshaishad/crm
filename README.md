@@ -14,6 +14,7 @@
 [**Documentation**](https://docs.shaishad.com) ·
 [**Screenshots**](#screenshots) ·
 [**Install**](#installation) ·
+[**Discussions**](https://github.com/syedshaishad/crm/discussions) ·
 [**FAQ**](#faq)
 
 </div>
@@ -309,10 +310,12 @@ Domain code is grouped under `CRM/modules/<Name>/` with its own HTTP controllers
 | [CRM/RESELLER-GUIDE.md](CRM/RESELLER-GUIDE.md) | Reseller workflow, licence issuance and signed releases |
 | [CRM/CHANGELOG.md](CRM/CHANGELOG.md) | Version history |
 | [CRM/deploy/ENCODED-BUILD.md](CRM/deploy/ENCODED-BUILD.md) | Optional encoded (ionCube/SourceGuardian) build channel |
+| [GitHub Discussions](https://github.com/syedshaishad/crm/discussions) | Community questions, configuration help and feature ideas |
+| [SUPPORT.md](SUPPORT.md) | Where to ask for help, report bugs and disclose vulnerabilities |
 
 ## Security
 
-- Report vulnerabilities privately through the [support channel](https://license.shaishad.com/support) or a GitHub security advisory — please do not open a public issue with exploit details.
+- Report vulnerabilities privately through [GitHub private vulnerability reporting](https://github.com/syedshaishad/crm/security/advisories/new) or the [support channel](https://license.shaishad.com/support) — please do not open a public issue with exploit details.
 - Keep `APP_DEBUG=false` and the document root on `public/` in production.
 - Licence certificates, installation IDs and `.env` files are per-install secrets; never commit or share them.
 - Update packages are only accepted with a valid signature from the key pinned in `config/trust_root.php`.
@@ -354,6 +357,7 @@ Copyright © 2026 Shaishad & Co. All rights reserved. This repository is proprie
 [Store](https://license.shaishad.com/store/crm) ·
 [Docs](https://docs.shaishad.com) ·
 [Support](https://license.shaishad.com/support) ·
+[Discussions](https://github.com/syedshaishad/crm/discussions) ·
 [Check a licence](https://license.shaishad.com/licenses/lookup) ·
 [shaishad.com](https://shaishad.com)
 
