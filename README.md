@@ -7,7 +7,7 @@
 [![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](https://docs.shaishad.com/docs/system-requirements)
 [![Laravel 12](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)](https://laravel.com)
 [![Version](https://img.shields.io/badge/version-1.0.0-4F46E5)](CRM/CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-34%20passing-2EA043)](CRM/tests)
+[![Tests](https://github.com/syedshaishad/crm/actions/workflows/tests.yml/badge.svg)](https://github.com/syedshaishad/crm/actions/workflows/tests.yml)
 [![Licence](https://img.shields.io/badge/licence-commercial-111111)](LICENSE)
 
 [**Buy a licence**](https://license.shaishad.com/store/crm) ·
