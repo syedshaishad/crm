@@ -72,7 +72,12 @@
   - `composer install` no longer runs `artisan key:generate --force`, so
     installing dependencies can never rewrite a live `APP_KEY`. The installer
     still generates the key on first run. Commits to `master` are signed with
-    an SSH key and the branch ruleset requires verified signatures.
+    an SSH key and the branch ruleset requires verified signatures;
+  - release packages now ship runtime dependencies only: the builder asks
+    Composer for `--no-dev` output, so Pint, PHPUnit, Faker, Mockery and their
+    autoload entries are no longer distributed. The fresh-install zip drops
+    from 18.5 MB to about 9.3 MB, and package discovery matches the shipped
+    vendor (no missing Tinker provider).
 
 - AiSensy WhatsApp integration:
   - the existing Meta Cloud API sender is now a dispatcher with two providers.

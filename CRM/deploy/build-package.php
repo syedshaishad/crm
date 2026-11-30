@@ -22,7 +22,7 @@
  * so a build never lives only in the OS temp directory.
  *
  * Produces three files:
- *   crm-v<version>.zip             fresh-install package (vendor bundled)
+ *   crm-v<version>.zip             fresh-install package (runtime vendor bundled)
  *   update-replace-v<version>.zip  byte-identical copy of the release zip
  *   update-v<version>.zip          manifest.json + signature.json + migrations/ + files/
  *
@@ -300,6 +300,38 @@ foreach (['app', 'bootstrap', 'config', 'deploy', 'modules', 'public', 'resource
 
 // Migrations only: never the live database or demo seeders.
 copyTree($root.'/database/migrations', $stage.'/database/migrations', $skip, 'database/migrations');
+
+// ---------------------------------------------------------------------------
+// Runtime vendor only
+// ---------------------------------------------------------------------------
+
+// require-dev packages are never used by the installed application and one of
+// them (Pint) bundles a ~24 MB binary. Ask Composer for a runtime-only vendor
+// so installed.json, package discovery and the autoloader all agree; simply
+// deleting directories leaves discovery pointing at a missing provider (Tinker
+// is registered that way). If Composer is unavailable the build keeps the full
+// vendor rather than shipping a broken autoloader.
+$installedJson = $stage.'/vendor/composer/installed.json';
+$devPackages = [];
+if (is_file($installedJson)) {
+    $installed = json_decode((string) file_get_contents($installedJson), true);
+    $devPackages = (array) ($installed['dev-package-names'] ?? []);
+}
+if ($devPackages !== []) {
+    $composerVersion = function_exists('shell_exec') ? trim((string) shell_exec('composer --version 2>&1')) : '';
+    if (! function_exists('exec') || ! str_contains($composerVersion, 'Composer version')) {
+        echo "WARNING: Composer or shell access unavailable; shipping require-dev packages.\n";
+    } else {
+        $command = 'composer install --no-dev --no-scripts --no-interaction --prefer-dist --working-dir='
+            .escapeshellarg($stage).' 2>&1';
+        exec($command, $installOutput, $installCode);
+        if ($installCode !== 0) {
+            fwrite(STDERR, "Cannot build a runtime-only vendor:\n".implode("\n", $installOutput)."\n");
+            exit(1);
+        }
+        echo "installed runtime-only vendor (require-dev pruned)\n";
+    }
+}
 
 // Storage scaffolding: empty dirs plus the example files, no uploads/logs/identity.
 foreach (['app/private', 'app/public/branding', 'app/updates', 'framework'] as $dir) {
