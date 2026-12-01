@@ -19,6 +19,10 @@ return [
 
     'certificates' => [
         'keys' => [
+            // Key rotation is a code change: the licence server's December key
+            // is pinned here, alongside the older keys that signed certificates
+            // still inside their offline window.
+            'key_2026_12_i2qY' => 'abVIBk9KGpWGcz5LBA4fHFo3eiHtr7ipgyO7uF1nEyY=',
             'key_2026_11_ybRR' => 'FxNx0Q5FsQ/uS6uiGdIG/88CwyBoI0ZsTxeg38Bj9Y0=',
             'key_2026_10_TSxF' => 'hEOQRNfRmtTPI+/PCKgIrYLswQGSF013txGre5s6HVM=',
             'key_2026_10_c3u7' => '7/xQabdXa/g+4pkKq0Wsz2qSOjiZ4lrWLFxImUpxKqo=',

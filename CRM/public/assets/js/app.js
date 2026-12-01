@@ -558,8 +558,7 @@
           .catch(function () { clientPrices = {}; });
       }
       if (clientSel) { loadClientPrices(); clientSel.addEventListener('change', loadClientPrices); }
-      function escH(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-      function close() { pop.classList.remove('open'); pop.innerHTML = ''; }
+      function close() { pop.classList.remove('open'); pop.textContent = ''; }
       function money(n) { return 'Rs.' + Number(n || 0).toLocaleString('en-IN', {maximumFractionDigits: 2}); }
       input.addEventListener('input', function () {
         var q = input.value.trim().toLowerCase();
@@ -567,11 +566,42 @@
         var hits = catalog.filter(function (p) {
           return (p.name + ' ' + (p.sku || '')).toLowerCase().indexOf(q) > -1;
         }).slice(0, 8);
-        if (!hits.length) { pop.innerHTML = '<div class="sp-none">No catalog match.</div>'; pop.classList.add('open'); return; }
-        pop.innerHTML = hits.map(function (p) {
-          var thumb = p.image_path ? '<img src="/storage/' + escH(p.image_path) + '" alt="" loading="lazy">' : '';
-          return '<button type="button" data-id="' + p.id + '">' + thumb + '<span><b>' + escH(p.name) + '</b><span class="hint"> ' + money(p.rate) + (p.sku ? ' · ' + escH(p.sku) : '') + '</span></span></button>';
-        }).join('');
+        if (!hits.length) {
+          var none = document.createElement('div');
+          none.className = 'sp-none';
+          none.textContent = 'No catalog match.';
+          pop.textContent = '';
+          pop.appendChild(none);
+          pop.classList.add('open');
+          return;
+        }
+        // Build nodes, not HTML: product text is data, never markup, and
+        // image paths land in the src property instead of an attribute string.
+        var frag = document.createDocumentFragment();
+        hits.forEach(function (p) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.setAttribute('data-id', String(p.id));
+          if (p.image_path) {
+            var img = document.createElement('img');
+            img.src = '/storage/' + p.image_path;
+            img.alt = '';
+            img.loading = 'lazy';
+            b.appendChild(img);
+          }
+          var wrap = document.createElement('span');
+          var name = document.createElement('b');
+          name.textContent = p.name == null ? '' : p.name;
+          var hint = document.createElement('span');
+          hint.className = 'hint';
+          hint.textContent = ' ' + money(p.rate) + (p.sku ? ' \u00b7 ' + p.sku : '');
+          wrap.appendChild(name);
+          wrap.appendChild(hint);
+          b.appendChild(wrap);
+          frag.appendChild(b);
+        });
+        pop.textContent = '';
+        pop.appendChild(frag);
         pop.classList.add('open');
       });
       pop.addEventListener('click', function (e) {
@@ -680,7 +710,6 @@
   var spotInput = document.getElementById('spot-input');
   var spotResults = document.getElementById('spot-results');
   var spotTimer = null, spotHot = -1, spotLinks = [];
-  function spotEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function openSpot() {
     if (!spot || !spotInput) return;
     spot.classList.add('open');
@@ -691,26 +720,65 @@
   }
   function closeSpot() { if (spot) spot.classList.remove('open'); spotHot = -1; }
   function toggleSpot() { (spot && spot.classList.contains('open')) ? closeSpot() : openSpot(); }
+  // Links are set as properties and must stay on this installation. A
+  // server-supplied value like javascript: or another origin becomes inert.
+  function sameOriginHref(url, fallback) {
+    try {
+      var u = new URL(String(url || ''), window.location.origin);
+      return u.origin === window.location.origin ? u.href : (fallback || '#');
+    } catch (e) {
+      return fallback || '#';
+    }
+  }
   function spotPaint() {
     spotLinks = spot ? Array.from(spot.querySelectorAll('a.sp-i')) : [];
     spotLinks.forEach(function (a, i) { a.classList.toggle('hot', i === spotHot); });
     if (spotHot >= 0 && spotLinks[spotHot]) spotLinks[spotHot].scrollIntoView({block: 'nearest'});
   }
   function spotRender(data, q) {
-    if (!spot) return;
-    var h = '';
+    if (!spot || !spotResults) return;
+    var frag = document.createDocumentFragment();
     if (!data.groups || !data.groups.length) {
-      h = '<div class="sp-none">No matches for &ldquo;' + spotEsc(q) + '&rdquo;</div>';
+      var none = document.createElement('div');
+      none.className = 'sp-none';
+      none.textContent = 'No matches for \u201c' + q + '\u201d';
+      frag.appendChild(none);
     } else {
       data.groups.forEach(function (g) {
-        h += '<div class="sp-g">' + spotEsc(g.label) + ' (' + g.items.length + ')</div>';
-        g.items.slice(0, 6).forEach(function (it) {
-          h += '<a class="sp-i" href="' + spotEsc(it.url) + '"><span>' + spotEsc(it.title) + '</span>' + (it.sub ? '<small>' + spotEsc(it.sub) + '</small>' : '') + '</a>';
+        var head = document.createElement('div');
+        head.className = 'sp-g';
+        var label = g.label == null ? '' : String(g.label);
+        head.textContent = label + ' (' + (Array.isArray(g.items) ? g.items.length : 0) + ')';
+        frag.appendChild(head);
+        (Array.isArray(g.items) ? g.items : []).slice(0, 6).forEach(function (it) {
+          var a = document.createElement('a');
+          a.className = 'sp-i';
+          a.href = sameOriginHref(it.url);
+          var span = document.createElement('span');
+          span.textContent = it.title == null ? '' : it.title;
+          a.appendChild(span);
+          if (it.sub) {
+            var small = document.createElement('small');
+            small.textContent = it.sub;
+            a.appendChild(small);
+          }
+          frag.appendChild(a);
         });
       });
-      h += '<a class="spot-all" href="' + spot.getAttribute('data-search-url') + '?q=' + encodeURIComponent(q) + '"><span>See all ' + data.total + ' results</span><span>&rarr;</span></a>';
+      var all = document.createElement('a');
+      all.className = 'spot-all';
+      var base = sameOriginHref(spot.getAttribute('data-search-url'));
+      all.href = base === '#' ? '#' : base + (base.indexOf('?') > -1 ? '&' : '?') + 'q=' + encodeURIComponent(q);
+      var allText = document.createElement('span');
+      allText.textContent = 'See all ' + (Number(data.total) || 0) + ' results';
+      var allArrow = document.createElement('span');
+      allArrow.textContent = '\u2192';
+      all.appendChild(allText);
+      all.appendChild(allArrow);
+      frag.appendChild(all);
     }
-    spotResults.innerHTML = h;
+    spotResults.textContent = '';
+    spotResults.appendChild(frag);
     spotHot = -1;
     spotPaint();
   }
@@ -1020,7 +1088,10 @@
     return out;
   }
   function kanStageLabel(stage) {
-    var col = document.querySelector('.kanban .kan-col[data-stage="' + stage + '"]');
+    var col = null;
+    document.querySelectorAll('.kanban .kan-col[data-stage]').forEach(function (c) {
+      if (!col && c.getAttribute('data-stage') === stage) col = c;
+    });
     var b = col ? col.querySelector('.kan-head b') : null;
     return b ? b.textContent.trim() : stage;
   }
@@ -1046,18 +1117,34 @@
     }
   }
   function kanArrowForm(moveUrl, token, stage, arrow) {
-    return '<form method="POST" action="' + moveUrl + '" style="display:inline">'
-      + '<input type="hidden" name="_token" value="' + token + '">'
-      + '<input type="hidden" name="stage" value="' + stage + '">'
-      + '<button class="kan-arrow" title="Move to ' + kanStageLabel(stage) + '">' + arrow + '</button>'
-      + '</form>';
+    var form = document.createElement('form');
+    form.method = 'POST';
+    form.action = sameOriginHref(moveUrl);
+    form.style.display = 'inline';
+    var tokenInput = document.createElement('input');
+    tokenInput.type = 'hidden';
+    tokenInput.name = '_token';
+    tokenInput.value = token;
+    var stageInput = document.createElement('input');
+    stageInput.type = 'hidden';
+    stageInput.name = 'stage';
+    stageInput.value = stage;
+    var btn = document.createElement('button');
+    btn.className = 'kan-arrow';
+    btn.type = 'submit';
+    btn.title = 'Move to ' + kanStageLabel(stage);
+    btn.textContent = arrow;
+    form.appendChild(tokenInput);
+    form.appendChild(stageInput);
+    form.appendChild(btn);
+    return form;
   }
   // Bring a moved card's own controls in line with its new stage (stage select,
   // prev/next arrows, convert link) so the board never needs a re-render.
   function kanRefreshCard(card, stage) {
     var meta = document.querySelector('meta[name=csrf-token]');
     var tk = meta ? meta.content : '';
-    var id = card.getAttribute('data-id') || '';
+    var id = String(card.getAttribute('data-id') || '').replace(/[^0-9]/g, '');
     var sel = card.querySelector('.kan-move select');
     if (sel) sel.value = stage;
     var order = kanStages(), idx = order.indexOf(stage);
@@ -1065,23 +1152,42 @@
     var next = idx >= 0 && idx < order.length - 1 ? order[idx + 1] : null;
     var nav = card.querySelector('.kan-nav');
     if (nav) {
-      var form = card.querySelector('form.kan-move');
-      var moveUrl = form ? form.getAttribute('action') : ('/leads/' + id + '/move');
-      var html = '';
-      if (prev) html += kanArrowForm(moveUrl, tk, prev, '‹');
-      if (next) html += kanArrowForm(moveUrl, tk, next, '›');
-      nav.innerHTML = html;
+      var moveForm = card.querySelector('form.kan-move');
+      var moveUrl = moveForm ? moveForm.getAttribute('action') : (id ? '/leads/' + id + '/move' : '');
+      var arrows = document.createDocumentFragment();
+      if (moveUrl) {
+        if (prev) arrows.appendChild(kanArrowForm(moveUrl, tk, prev, '\u2039'));
+        if (next) arrows.appendChild(kanArrowForm(moveUrl, tk, next, '\u203a'));
+      }
+      nav.textContent = '';
+      nav.appendChild(arrows);
     }
     var links = card.querySelector('.kan-links');
     if (links) {
       var conv = links.querySelector('form');
       var closed = stage === 'won' || stage === 'lost';
       if (conv) conv.style.display = closed ? 'none' : '';
-      else if (!closed) {
-        links.insertAdjacentHTML('beforeend', ' · <form method="POST" action="/leads/' + id
-          + '/convert" style="display:inline" data-confirm="Convert this lead to a client?" data-confirm-tone="brand"'
-          + ' data-confirm-title="Convert lead?" data-confirm-ok="Convert"><input type="hidden" name="_token" value="' + tk
-          + '"><button class="link-btn" type="submit">Convert</button></form>');
+      else if (!closed && id) {
+        var form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/leads/' + id + '/convert';
+        form.style.display = 'inline';
+        form.setAttribute('data-confirm', 'Convert this lead to a client?');
+        form.setAttribute('data-confirm-tone', 'brand');
+        form.setAttribute('data-confirm-title', 'Convert lead?');
+        form.setAttribute('data-confirm-ok', 'Convert');
+        var token = document.createElement('input');
+        token.type = 'hidden';
+        token.name = '_token';
+        token.value = tk;
+        var btn = document.createElement('button');
+        btn.className = 'link-btn';
+        btn.type = 'submit';
+        btn.textContent = 'Convert';
+        form.appendChild(token);
+        form.appendChild(btn);
+        links.appendChild(document.createTextNode(' \u00b7 '));
+        links.appendChild(form);
       }
     }
   }

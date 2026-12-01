@@ -250,7 +250,7 @@ class LicenseManager
     {
         self::$memo = null;
         $s = $this->status(true);
-        if (! $s['active']) {
+        if (! ($s['active'] ?? false)) {
             return [false, $s['reason'] ?? 'License check failed.'];
         }
 
@@ -378,7 +378,7 @@ class LicenseManager
             return $this->out(false, 'The server accepted the license but issued no certificate. Contact support.', 'NO_CERTIFICATE', $res['meta']['request_id'] ?? null);
         }
         if (! $this->storeCertificate($res['certificate'])) {
-            return [false, 'The server certificate could not be verified on this install. Contact support.', 'CERTIFICATE_UNVERIFIABLE', $res['meta']['request_id'] ?? null];
+            return $this->out(false, 'The server certificate could not be verified on this install. Contact support.', 'CERTIFICATE_UNVERIFIABLE', $res['meta']['request_id'] ?? null);
         }
         $this->rememberLicenseId($res);
 
@@ -456,7 +456,7 @@ class LicenseManager
     public function accessAllowed(): bool
     {
         try {
-            return (bool) $this->status()['active'];
+            return (bool) ($this->status()['active'] ?? false);
         } catch (\Throwable $e) {
             return false;
         }

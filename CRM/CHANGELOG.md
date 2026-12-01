@@ -56,6 +56,17 @@
     Verification is still mandatory and cannot be switched off. Six more tests
     (34 total / 130 assertions).
 
+- Security: the invoice catalog picker, Ctrl+K spotlight results and the lead
+  board's in-place card refresh now build DOM nodes (textContent and element
+  properties) instead of concatenating HTML strings, and spotlight links are
+  restricted to same-origin URLs. Server data can no longer become markup there
+  (closes the five CodeQL alerts on `public/assets/js/app.js`).
+
+- Licensing rotation: the licence server's December signing key is pinned in
+  `config/trust_root.php` alongside the older keys still inside their offline
+  window, and status readers no longer assume the `active` key always exists
+  (`license:check` reports a refusal instead of crashing).
+
 - Dependency security refresh (no application changes required):
   - `laravel/framework` 12.69.2 → 12.74.0, `symfony/http-foundation`
     7.4.18 → 7.4.25, `league/commonmark` 2.10.1 → 2.10.10 and

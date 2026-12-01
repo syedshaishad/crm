@@ -325,6 +325,6 @@ window.CRM_VIEWS = {
   token: @json(csrf_token())
 };
 </script>
-<script src="{{ asset('assets/js/app.js').'?v=86' }}"></script>
+<script src="{{ asset('assets/js/app.js').'?v=87' }}"></script>
 </body>
 </html>

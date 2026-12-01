@@ -24,13 +24,13 @@ class CheckLicense extends Command
         $s = $lm->status();
         $this->line('Server: '.config('licensing.server_url').' · product '.config('licensing.product_code'));
         $this->line('Installation: '.$lm->installationId().' · domain '.$lm->domain());
-        $this->line('Active: '.($s['active'] ? 'yes' : 'NO'.(isset($s['reason']) ? ' — '.$s['reason'] : '')));
+        $this->line('Active: '.(($s['active'] ?? false) ? 'yes' : 'NO'.(isset($s['reason']) ? ' — '.$s['reason'] : '')));
         $this->line('Plan: '.($s['license_type'] ?? $s['plan'] ?? '—').' ('.($s['status'] ?? 'unknown').')');
         $this->line('Expires: '.($s['expires_at'] ?? '—').' · grace until: '.($s['grace_until'] ?? '—').(isset($s['cached']) && $s['cached'] ? ' (cached certificate)' : ''));
         if (! empty($s['request_id'])) {
             $this->line('Server ref: '.$s['request_id']);
         }
 
-        return $s['active'] ? self::SUCCESS : self::FAILURE;
+        return ($s['active'] ?? false) ? self::SUCCESS : self::FAILURE;
     }
 }
