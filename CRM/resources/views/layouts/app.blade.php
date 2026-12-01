@@ -65,7 +65,9 @@ $nav = [
   ['Documents','documents.index',['documents.*'],'<path d="M5 3h11l3 3v15H5z"/><path d="M15 3v6h4"/>'],
   ['Statutory Compliance','expiry.index',['expiry.*'],'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/><path d="M8 2v4M16 2v4"/>'],
   ['Data Import & Export','import.index',['import.*','export.*'],'<path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/>',[]],
-  ['HR',null,['attendance.*','leaves.*','shifts.*','holidays.*','overtime.*','reimbursements.*','appraisals.*','exits.*','salary.*','payroll.*','structures.*','loans.*','bonuses.*','team.*','skills.*','field.*','voice.*'],'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5 6.5-5s5.7 1.5 6.5 5"/><path d="m16 8 2 2 4-4"/>',[
+  ['HR',null,['attendance.*','leaves.*','shifts.*','holidays.*','overtime.*','reimbursements.*','appraisals.*','exits.*','salary.*','payroll.*','structures.*','loans.*','bonuses.*','team.*','skills.*','field.*','voice.*','hr.*','my.payslips*'],'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5 6.5-5s5.7 1.5 6.5 5"/><path d="m16 8 2 2 4-4"/>',[
+    ['HR overview','hr.index',['hr.index'],'<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-6h6v6"/>'],
+    ['People','hr.people',['hr.people','hr.people.*'],'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5 6.5-5s5.7 1.5 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.6c2.9.2 5 1.6 5.7 4.4"/>'],
     ['Workload','team.load',['team.*'],'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>'],
     ['Skills','skills.index',['skills.*'],'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.5 7-5.5s6.1 1.7 7 5.5"/>'],
     ['Site Visits','field.index',['field.*'],'<path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>'],
@@ -108,6 +110,12 @@ $canSee = function ($route) use ($lm, &$canSeeCache) {
   if ($mod && function_exists('module_enabled') && ! module_enabled($mod)) return $canSeeCache[$route] = false;
   if ($mod && $lm && ! $lm->moduleAllowed($mod)) return $canSeeCache[$route] = false;
   if (function_exists('user_can') && ($pm = perm_module_for_route($route)) && ! user_can($pm, 'view')) return $canSeeCache[$route] = false;
+  // Compensation and exit records are management-only; controllers enforce the
+  // same rule for direct URLs, this just keeps links out of staff's nav.
+  if (preg_match('/^(payroll|structures|exits|loans)\./', (string) $route)
+      && ! (auth()->check() && auth()->user()->canManageInvoices())) {
+    return $canSeeCache[$route] = false;
+  }
   return $canSeeCache[$route] = true;
 };
 $sideItems = [];
@@ -188,6 +196,7 @@ foreach ($nav as $item) {
           <div class="drop" role="menu" aria-label="Account">
             <div class="acct-head"><div class="acct-id">@include('partials.avatar', ['user' => auth()->user(), 'class' => 'avatar'])<div><b>{{ auth()->user()->name }}</b><span>{{ auth()->user()->email }}</span></div></div></div>
             <a href="{{ route('settings.account') }}" role="menuitem">My account</a>
+            <a href="{{ route('my.payslips') }}" role="menuitem">My payslips</a>
             @if(auth()->user()->isAdmin())<a href="{{ route('settings.index') }}" role="menuitem">Settings</a>@endif
             <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" role="menuitem" style="width:100%;text-align:left">Log out</button></form>
           </div>

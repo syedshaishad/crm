@@ -17,6 +17,7 @@ use Modules\Work\Reimbursement;
 use Modules\Work\SalaryAdvance;
 use Modules\Work\SalaryStructure;
 use Modules\Work\StaffLoan;
+use Modules\Work\WorkCalendar;
 
 class PayrollController extends Controller
 {
@@ -27,12 +28,22 @@ class PayrollController extends Controller
 
     public function index()
     {
+        $this->authorizeManager();
+
         return view('payroll.index', ['rows' => Payroll::orderByDesc('month')->paginate(perPage())]);
+    }
+
+    /** Managers/admins only — salaries are not staff reading. */
+    protected function authorizeManager(): void
+    {
+        $me = auth()->user();
+        abort_unless($me && ($me->isAdmin() || $me->isManager()), 403, 'Only managers run payroll.');
     }
 
     /** Start (or open) a draft run for a month. */
     public function run(Request $r)
     {
+        $this->authorizeManager();
         $data = $r->validate(['month' => 'required|date_format:Y-m']);
         $month = $data['month'].'-01';
         $payroll = Payroll::whereDate('month', $month)->first() ?? Payroll::create(['month' => $month, 'status' => 'draft']);
@@ -46,6 +57,7 @@ class PayrollController extends Controller
 
     public function show(Payroll $payroll)
     {
+        $this->authorizeManager();
         $payroll->load('slips.user');
 
         return view('payroll.show', compact('payroll'));
@@ -53,6 +65,7 @@ class PayrollController extends Controller
 
     public function destroy(Payroll $payroll)
     {
+        $this->authorizeManager();
         if ($payroll->status === 'finalized') {
             return back()->withErrors(['payroll' => 'Finalized runs stay on record.']);
         }
@@ -84,10 +97,25 @@ class PayrollController extends Controller
                 continue;
             }
             $gross = $struct->gross();
-            // Paid days: everything counts except absences and unpaid leave.
-            $absent = (int) Attendance::where('user_id', $u->id)->where('status', 'absent')->whereDate('day', '>=', $start)->whereDate('day', '<=', $end)->count();
-            $unpaidLeave = (int) Leave::where('user_id', $u->id)->where('type', 'unpaid')->where('status', 'approved')->whereDate('from_date', '<=', $end)->whereDate('to_date', '>=', $start)->get()->sum->days();
-            $paid = max(0, min($working, $working - $absent - $unpaidLeave));
+            // Paid days: every working day counts except absences, half days
+            // (half each) and unpaid leave — clipped to this month, working
+            // days only, so a cross-month request can't deduct twice.
+            $holidays = WorkCalendar::holidaysBetween($start, $end);
+            $isWorking = fn ($day) => WorkCalendar::isWorkingDay(\Carbon\Carbon::parse(substr((string) $day, 0, 10)), $holidays);
+            $marks = fn ($status) => Attendance::where('user_id', $u->id)->where('status', $status)
+                ->whereDate('day', '>=', $start)->whereDate('day', '<=', $end)->pluck('day')
+                ->map(fn ($d) => substr((string) $d, 0, 10))->unique()->filter($isWorking)->count();
+            $absent = $marks('absent');
+            $halfDays = $marks('half');
+            $unpaidLeave = 0;
+            foreach (Leave::where('user_id', $u->id)->where('type', 'unpaid')->where('status', 'approved')
+                ->whereDate('from_date', '<=', $end)->whereDate('to_date', '>=', $start)->get() as $lv) {
+                $unpaidLeave += WorkCalendar::workingDaysBetween(
+                    max(substr((string) $lv->from_date, 0, 10), $start),
+                    min(substr((string) $lv->to_date, 0, 10), $end)
+                );
+            }
+            $paid = max(0, round($working - $absent - $unpaidLeave - $halfDays * 0.5, 2));
             $earned = $working > 0 ? round($gross * $paid / $working, 2) : 0;
             // Overtime at a multiple of the hourly cost.
             $otMins = (int) OvertimeEntry::where('user_id', $u->id)->where('status', 'approved')->whereDate('day', '>=', $start)->whereDate('day', '<=', $end)->sum('minutes');
@@ -167,6 +195,7 @@ class PayrollController extends Controller
      */
     public function finalize(Payroll $payroll)
     {
+        $this->authorizeManager();
         if ($payroll->status === 'finalized') {
             return back()->withErrors(['payroll' => 'Already finalized.']);
         }
@@ -211,6 +240,7 @@ class PayrollController extends Controller
     /** Printable payslip for one staffer. */
     public function slip(Payroll $payroll, \Modules\Work\Payslip $payslip)
     {
+        $this->authorizeManager();
         abort_unless((int) $payslip->payroll_id === (int) $payroll->id, 404);
         $payslip->load('user');
 

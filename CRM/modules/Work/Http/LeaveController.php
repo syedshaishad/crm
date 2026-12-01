@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Modules\Work\Attendance;
 use Modules\Work\Leave;
+use Modules\Work\WorkCalendar;
 
 class LeaveController extends Controller
 {
@@ -52,8 +53,26 @@ class LeaveController extends Controller
         if ($uid !== $me->id && ! ($me->isAdmin() || $me->isManager())) {
             abort(403, 'You can only apply for yourself.');
         }
+        $from = $data['from_date'];
+        $to = $data['to_date'];
+        // Only working days count; a range with no working days isn't leave.
+        $days = WorkCalendar::workingDaysBetween($from, $to);
+        if ($days === 0) {
+            return back()->withErrors(['from_date' => 'That range has no working days — weekends and holidays are already off.'])->withInput();
+        }
+        // The same person can't be on leave twice over the same day.
+        if (Leave::overlapping($uid, $from, $to)) {
+            return back()->withErrors(['from_date' => 'That overlaps leave already requested or approved for this person.'])->withInput();
+        }
+        // Quota types can't be applied beyond the yearly balance.
+        if ($data['type'] !== 'unpaid') {
+            $balance = Leave::balances($uid, (int) \Carbon\Carbon::parse($from)->year)[$data['type']];
+            if ($days > $balance['left']) {
+                return back()->withErrors(['type' => 'Only '.$balance['left'].' day(s) of '.ucfirst($data['type']).' leave left for '.\Carbon\Carbon::parse($from)->year.' — '.($days - $balance['left']).' day(s) over.'])->withInput();
+            }
+        }
         $leave = Leave::create([
-            'user_id' => $uid, 'from_date' => $data['from_date'], 'to_date' => $data['to_date'],
+            'user_id' => $uid, 'from_date' => $from, 'to_date' => $to,
             'type' => $data['type'], 'reason' => $data['reason'] ?? null, 'status' => 'pending',
         ]);
 
@@ -69,17 +88,28 @@ class LeaveController extends Controller
         }
         $data = $r->validate(['status' => 'required|in:approved,rejected']);
         $leave->update(['status' => $data['status'], 'decided_by' => $me->id, 'decided_at' => now()]);
+        $note = 'Approved '.Leave::types()[$leave->type].' leave';
         if ($data['status'] === 'approved') {
             // Past + today get stamped now; future days stamp when they arrive
             // (the nightly scheduler backfills approved leave daily).
+            // Weekends and company holidays are never leave days.
+            $holidays = WorkCalendar::holidaysBetween($leave->from_date->toDateString(), $leave->to_date->toDateString());
             $d = $leave->from_date->copy();
             $today = now()->toDateString();
             while ($d->lte($leave->to_date)) {
-                if ($d->toDateString() <= $today && ! $d->isWeekend()) {
-                    Attendance::mark($leave->user_id, $d->toDateString(), 'leave', 'Approved '.Leave::types()[$leave->type].' leave');
+                if ($d->toDateString() <= $today && WorkCalendar::isWorkingDay($d, $holidays)) {
+                    Attendance::mark($leave->user_id, $d->toDateString(), 'leave', $note);
                 }
                 $d->addDay();
             }
+        } else {
+            // Withdrawing approval un-stamps only days this approval stamped;
+            // a manager's own mark for the same day is left alone.
+            Attendance::where('user_id', $leave->user_id)
+                ->where('status', 'leave')->where('note', $note)
+                ->whereDate('day', '>=', $leave->from_date->toDateString())
+                ->whereDate('day', '<=', $leave->to_date->toDateString())
+                ->delete();
         }
         activity('leave-'.$data['status'], $leave, 'Leave '.$leave->from_date->toDateString().' → '.$leave->to_date->toDateString().' '.$data['status']);
 

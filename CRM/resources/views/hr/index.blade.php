@@ -12,6 +12,7 @@
 <div class="cols-2">
 <div class="card" style="margin-top:0"><div class="card-head"><h2>People &amp; HR modules</h2></div>
 <div>
+<a class="mi-row" href="{{ route('hr.people') }}"><span class="mi-ic">◍</span><span style="flex:1"><b>People</b><span class="hint"> · staff directory &amp; profiles · {{ $headcount }} active</span></span>→</a>
 <a class="mi-row" href="{{ route('attendance.index') }}"><span class="mi-ic">◷</span><span style="flex:1"><b>Attendance</b><span class="hint"> · daily marks</span></span>→</a>
 <a class="mi-row" href="{{ route('leaves.index') }}"><span class="mi-ic">❋</span><span style="flex:1"><b>Leave</b>@if($pendingLeave)<span class="badge b-amber">{{ $pendingLeave }} pending</span>@endif</span>→</a>
 <a class="mi-row" href="{{ route('shifts.index') }}"><span class="mi-ic">▦</span><span style="flex:1"><b>Shifts & roster</b></span>→</a>
@@ -21,7 +22,8 @@
 <a class="mi-row" href="{{ route('skills.index') }}"><span class="mi-ic">★</span><span style="flex:1"><b>Skills matrix</b></span>→</a>
 <a class="mi-row" href="{{ route('voice.index') }}"><span class="mi-ic">✉</span><span style="flex:1"><b>Employee voice</b></span>→</a>
 <a class="mi-row" href="{{ route('appraisals.index') }}"><span class="mi-ic">◆</span><span style="flex:1"><b>Appraisals</b><span class="hint"> · {{ $reviews }} on record</span></span>→</a>
-<a class="mi-row" href="{{ route('exits.index') }}"><span class="mi-ic">➔</span><span style="flex:1"><b>Exits</b>@if($openExits)<span class="badge b-amber">{{ $openExits }} open</span>@endif</span>→</a>
+@if(auth()->user()->canManageInvoices())<a class="mi-row" href="{{ route('exits.index') }}"><span class="mi-ic">➔</span><span style="flex:1"><b>Exits</b>@if($openExits)<span class="badge b-amber">{{ $openExits }} open</span>@endif</span>→</a>@endif
+<a class="mi-row" href="{{ route('my.payslips') }}"><span class="mi-ic">◇</span><span style="flex:1"><b>My payslips</b><span class="hint"> · own salary statements</span></span>→</a>
 </div></div>
 <div class="card" style="margin-top:0"><div class="card-head"><h3>Pay</h3></div>
 @if(auth()->user()->canManageInvoices())

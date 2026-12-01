@@ -14,10 +14,13 @@ class ShiftController extends Controller
         $this->middleware('perm:work');
     }
 
-    /** Weekly roster grid (this week + next), managers edit, everyone views. */
+    /** Weekly roster grid (two weeks at a time, pageable), managers edit, everyone views. */
     public function index(Request $r)
     {
-        $start = now()->startOfWeek();
+        // ?week=N pages two-week blocks forward/back; 0 = this week + next.
+        $offset = (int) $r->input('week', 0);
+        $offset = max(-52, min(52, $offset));
+        $start = now()->startOfWeek()->addWeeks($offset);
         $weeks = [];
         foreach ([0, 1] as $w) {
             $days = [];
@@ -32,7 +35,7 @@ class ShiftController extends Controller
         $users = User::where('is_active', true)->orderBy('name')->get(['id', 'name']);
         $canEdit = auth()->user()->isAdmin() || auth()->user()->isManager();
 
-        return view('shifts.index', compact('weeks', 'marks', 'users', 'canEdit'));
+        return view('shifts.index', compact('weeks', 'marks', 'users', 'canEdit', 'offset', 'start'));
     }
 
     public function store(Request $r)

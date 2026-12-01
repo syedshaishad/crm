@@ -26,19 +26,21 @@ class Leave extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** Weekdays in the range (leave counts working days only). */
+    /** Weekdays in the range, excluding weekends and company holidays. */
     public function days(): int
     {
-        $n = 0;
-        $d = $this->from_date->copy();
-        while ($d->lte($this->to_date)) {
-            if (! $d->isWeekend()) {
-                $n++;
-            }
-            $d->addDay();
-        }
+        return WorkCalendar::workingDaysBetween($this->from_date, $this->to_date);
+    }
 
-        return $n;
+    /** Pending or approved leave for the same person overlapping the range. */
+    public static function overlapping(int $userId, string $from, string $to, ?int $ignoreId = null): bool
+    {
+        return self::where('user_id', $userId)
+            ->whereIn('status', ['pending', 'approved'])
+            ->whereDate('from_date', '<=', $to)
+            ->whereDate('to_date', '>=', $from)
+            ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))
+            ->exists();
     }
 
     /** Yearly quota balance per type for a user (unpaid is unlimited). */

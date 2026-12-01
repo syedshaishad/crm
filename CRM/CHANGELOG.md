@@ -6,6 +6,36 @@
 
 ## Unreleased
 
+- HR section completion (nothing further scoped out):
+  - **People directory + per-employee profile** (`/hr/people`, `/hr/people/{user}`):
+    staff search/filters, role/department/status, contact, joining, this-month
+    attendance, leave balances, recent leave, skills & certifications, training;
+    managers (or the person) additionally see pay structure, advance owed,
+    active loans, payslip count, assigned assets, latest appraisal and exit
+    record. Compensation stays manager-only; everyone with HR access sees a
+    basic directory. HR overview and People added to the sidebar.
+  - **Employee self-service payslips** (`/my/payslips`, `/my/payslip/{id}`):
+    own slips from finalized payroll runs only, no billing permission needed;
+    payslip statement extracted to a shared partial. Linked from My account and
+    the HR hub; the HR profile links through too.
+  - **Payroll correctness**: half days count as half a paid day; unpaid leave
+    is clipped to the month, counts only working days (no weekends/holidays),
+    can't double-deduct across a month boundary; absences on weekends don't
+    count; holidays reduce working days everywhere (payroll + leave).
+  - **Leave integrity**: no overlapping requests; a range with no working days
+    is refused; yearly quota can't be exceeded; approval stamps only working
+    days (skipping holidays); a manager can reject approved leave and the
+    auto-stamped attendance is cleared; rejecting no longer leaves paid
+    attendance behind.
+  - **Authorization tightened**: bonus proposal/approval, pay-structure
+    create/edit/delete, payroll run/finalize/discard + view, salary structure
+    list, staff-loan create/delete/list, holiday create/delete, and exit
+    open/complete/withdraw are manager/admin only; bonuses can't be approved by
+    the person receiving them; matching nav links hidden for staff. Payroll,
+    structures, advances, loans, exits remain module-permission gated.
+  - **Roster navigation**: shifts can page two weeks back/forward (`?week=`).
+  - 11 new feature tests (45 total / 198 assertions).
+
 - Licensing and update trust hardening (the "realistic verdict" pass):
   - certificate signing keys are **pinned in code** (`config/trust_root.php`,
     no `env()`), and `storage/app/.license_keyring.json` is only a cache of

@@ -20,6 +20,7 @@ class HolidayController extends Controller
 
     public function store(Request $r)
     {
+        abort_unless(auth()->user()->isAdmin() || auth()->user()->isManager(), 403, 'Only managers mark holidays.');
         $data = $r->validate(['day' => 'required|date|unique:holidays,day', 'name' => 'required|string|max:120']);
         Holiday::create($data);
 

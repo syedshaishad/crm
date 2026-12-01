@@ -85,7 +85,7 @@ GST invoices with recurring profiles, late fees, TDS claims, write-offs, duplica
 Revenue and collections · profit & loss · receivables ageing · GSTR-1 · TDS register · client profitability · proposal and staff performance · CSV exports · scheduled reports by email and WhatsApp.
 
 **People & operations**
-HR hub · attendance, shifts, holidays, leave and overtime · payroll runs and payslips · pay structures · salary advances, loans and bonuses · reimbursements · appraisals · skills matrix · workload balancing · site visits · employee voice · exits.
+HR hub · **people directory and per-employee profiles** · attendance, shifts, holidays, leave (balances, overlap-safe, working-day accurate) and overtime · payroll runs and payslips (manager-run, half-day/unpaid-leave correct, **staff self-service payslips**) · pay structures · salary advances, loans and bonuses · reimbursements · appraisals · skills matrix · workload balancing · site visits · employee voice · exits.
 
 **Platform**
 Client portal (invoices, proposals, work, documents, requests, statements, receipts) · documents with e-signature requests · statutory expiry tracking · CSV import/export and sync feeds · global search, saved views, trash and activity log · dark mode · responsive tables and card layouts on phones.

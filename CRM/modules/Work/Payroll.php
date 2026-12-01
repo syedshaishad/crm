@@ -25,16 +25,7 @@ class Payroll extends Model
     {
         $start = \Carbon\Carbon::parse($month)->startOfMonth();
         $end = $start->copy()->endOfMonth();
-        $holidays = Holiday::whereDate('day', '>=', $start->toDateString())->whereDate('day', '<=', $end->toDateString())->pluck('day')->map(fn ($d) => substr((string) $d, 0, 10))->all();
-        $n = 0;
-        $d = $start->copy();
-        while ($d->lte($end)) {
-            if (! $d->isWeekend() && ! in_array($d->toDateString(), $holidays, true)) {
-                $n++;
-            }
-            $d->addDay();
-        }
 
-        return $n;
+        return WorkCalendar::workingDaysBetween($start, $end);
     }
 }

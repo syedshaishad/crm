@@ -14,8 +14,17 @@ class LoanController extends Controller
         $this->middleware('perm:billing');
     }
 
+    /** Staff loans are management records — managers only. */
+    protected function authorizeManager(): void
+    {
+        $me = auth()->user();
+        abort_unless($me && ($me->isAdmin() || $me->isManager()), 403, 'Only managers manage loans.');
+    }
+
     public function index()
     {
+        $this->authorizeManager();
+
         return view('loans.index', [
             'rows' => StaffLoan::with('user')->orderByDesc('id')->paginate(perPage()),
             'users' => User::where('is_active', true)->orderBy('name')->get(['id', 'name']),
@@ -24,6 +33,7 @@ class LoanController extends Controller
 
     public function store(Request $r)
     {
+        $this->authorizeManager();
         $data = $r->validate([
             'user_id' => 'required|exists:users,id',
             'principal' => 'required|numeric|min:1', 'emi' => 'required|numeric|min:1',
@@ -36,6 +46,7 @@ class LoanController extends Controller
 
     public function destroy(StaffLoan $loan)
     {
+        $this->authorizeManager();
         if ($loan->repaid() > 0) {
             return back()->withErrors(['loan' => 'Repayments exist — close it by finishing the EMIs instead.']);
         }

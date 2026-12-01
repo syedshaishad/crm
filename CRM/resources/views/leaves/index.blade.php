@@ -10,7 +10,7 @@
 <div class="card ix-card">
 <div class="card-head"><h2>Leave requests</h2></div>
 <form method="POST" action="{{ route('leaves.store') }}" class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px">@csrf
-@if($canAll)<div><label class="f">Who</label><select class="in" name="user_id" style="margin:0">@foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>@endif
+@if($canAll)<div><label class="f">Who</label><select class="in" name="user_id" style="margin:0">@foreach($users as $u)<option value="{{ $u->id }}" {{ (string)($user_id ?? '')===(string)$u->id ? 'selected' : '' }}>{{ $u->name }}</option>@endforeach</select></div>@endif
 <div><label class="f">From</label><input class="in" type="date" name="from_date" value="{{ date('Y-m-d') }}" style="margin:0" required></div>
 <div><label class="f">To</label><input class="in" type="date" name="to_date" value="{{ date('Y-m-d') }}" style="margin:0" required></div>
 <div><label class="f">Type</label><select class="in" name="type" style="margin:0">@foreach(\Modules\Work\Leave::types() as $v=>$l)<option value="{{ $v }}">{{ $l }}</option>@endforeach</select></div>
@@ -26,6 +26,7 @@
 <td><span class="badge {{ $l->status==='approved' ? 'b-green' : ($l->status==='rejected' ? 'b-red' : 'b-amber') }}">{{ ucfirst($l->status) }}</span></td>
 <td><div class="row-actions">
 @if($l->status==='pending' && $canAll)<form method="POST" action="{{ route('leaves.decide',$l) }}" style="display:inline">@csrf<button class="icon-btn" name="status" value="approved">Approve</button></form><form method="POST" action="{{ route('leaves.decide',$l) }}" style="display:inline" data-confirm="Reject this leave?">@csrf<button class="icon-btn danger" name="status" value="rejected">Reject</button></form>@endif
+@if($l->status==='approved' && $canAll)<form method="POST" action="{{ route('leaves.decide',$l) }}" style="display:inline" data-confirm="Reject this approved leave? Attendance marked for it will be cleared.">@csrf<button class="icon-btn danger" name="status" value="rejected">Reject</button></form>@endif
 @if($l->status!=='approved')<form method="POST" action="{{ route('leaves.destroy',$l) }}" style="display:inline" data-confirm="Withdraw this leave request?">@csrf @method('DELETE')<button class="icon-btn danger">Withdraw</button></form>@endif</div></td></tr>
 @empty<tr><td colspan="6"><div class="empty">No leave requests.</div></td></tr>@endforelse</table></div>
 {{ $leaves->links() }}</div></div>

@@ -16,14 +16,24 @@ class StructureController extends Controller
 
     public function index()
     {
+        $this->authorizeManager();
+
         return view('structures.index', [
             'rows' => SalaryStructure::with('user')->orderByDesc('effective_from')->paginate(perPage()),
             'users' => User::where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
+    /** Pay revision history is compensation — managers only. */
+    protected function authorizeManager(): void
+    {
+        $me = auth()->user();
+        abort_unless($me && ($me->isAdmin() || $me->isManager()), 403, 'Only managers change pay structures.');
+    }
+
     public function store(Request $r)
     {
+        $this->authorizeManager();
         $data = $r->validate([
             'user_id' => 'required|exists:users,id',
             'effective_from' => 'required|date',
@@ -36,6 +46,7 @@ class StructureController extends Controller
 
     public function destroy(SalaryStructure $structure)
     {
+        $this->authorizeManager();
         $structure->delete();
 
         return back()->with('ok', 'Structure removed.');

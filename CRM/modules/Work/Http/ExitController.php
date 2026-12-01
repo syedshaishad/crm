@@ -17,8 +17,17 @@ class ExitController extends Controller
         $this->middleware('perm:billing');
     }
 
+    /** Exit records are management data — managers only. */
+    protected function authorizeManager(): void
+    {
+        $me = auth()->user();
+        abort_unless($me && ($me->isAdmin() || $me->isManager()), 403, 'Only managers manage exits.');
+    }
+
     public function index()
     {
+        $this->authorizeManager();
+
         return view('exits.index', [
             'rows' => ExitRecord::with('user')->orderByDesc('id')->paginate(perPage()),
             'users' => User::orderBy('name')->get(['id', 'name']),
@@ -27,6 +36,7 @@ class ExitController extends Controller
 
     public function store(Request $r)
     {
+        $this->authorizeManager();
         $data = $r->validate([
             'user_id' => 'required|exists:users,id|unique:exits,user_id',
             'resigned_on' => 'nullable|date', 'last_day' => 'nullable|date|after_or_equal:resigned_on',
@@ -43,6 +53,7 @@ class ExitController extends Controller
      */
     public function complete(Request $r, ExitRecord $exit)
     {
+        $this->authorizeManager();
         $data = $r->validate(['clearance' => 'nullable|string|max:1000']);
         $uid = $exit->user_id;
         $blockers = [];
@@ -73,6 +84,7 @@ class ExitController extends Controller
 
     public function destroy(ExitRecord $exit)
     {
+        $this->authorizeManager();
         if ($exit->status === 'completed') {
             return back()->withErrors(['exit' => 'Completed exits stay on record.']);
         }

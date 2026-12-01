@@ -174,6 +174,12 @@ Route::middleware(['installed', 'license'])->group(function () {
         Route::delete('shifts/{shift}', [\Modules\Work\Http\ShiftController::class, 'destroy'])->name('shifts.destroy');
         Route::get('appraisals', [\Modules\Work\Http\AppraisalController::class, 'index'])->name('appraisals.index');
         Route::get('hr', [\Modules\Work\Http\HrController::class, 'index'])->name('hr.index');
+        // HR people directory + per-employee profile (no clash with 'hr' above).
+        Route::get('hr/people', [\Modules\Work\Http\PeopleController::class, 'index'])->name('hr.people');
+        Route::get('hr/people/{user}', [\Modules\Work\Http\PeopleController::class, 'show'])->name('hr.people.show');
+        // Employee self-service payslips (own slips only, no billing perm needed).
+        Route::get('my/payslips', [\Modules\Work\Http\MyPayslipController::class, 'index'])->name('my.payslips');
+        Route::get('my/payslips/{payslip}', [\Modules\Work\Http\MyPayslipController::class, 'show'])->name('my.payslip');
         Route::post('appraisals', [\Modules\Work\Http\AppraisalController::class, 'store'])->name('appraisals.store');
         Route::delete('appraisals/{appraisal}', [\Modules\Work\Http\AppraisalController::class, 'destroy'])->name('appraisals.destroy');
         Route::get('team-load', [\Modules\Work\Http\TeamController::class, 'load'])->name('team.load');

@@ -30,8 +30,16 @@ class BonusController extends Controller
         ]);
     }
 
+    /** Bonuses are manager proposals; only managers propose or approve. */
+    protected function authorizeManager(): void
+    {
+        $me = auth()->user();
+        abort_unless($me && ($me->isAdmin() || $me->isManager()), 403, 'Only managers propose and approve bonuses.');
+    }
+
     public function store(Request $r)
     {
+        $this->authorizeManager();
         $data = $r->validate([
             'user_id' => 'required|exists:users,id',
             'month' => 'required|date_format:Y-m', 'amount' => 'required|numeric|min:1',
@@ -44,6 +52,7 @@ class BonusController extends Controller
 
     public function decide(Request $r, Bonus $bonus)
     {
+        $this->authorizeManager();
         $data = $r->validate(['status' => 'required|in:approved,rejected']);
         if ($bonus->payroll_id) {
             return back()->withErrors(['bonus' => 'Already paid in a payroll run.']);
@@ -55,6 +64,7 @@ class BonusController extends Controller
 
     public function destroy(Bonus $bonus)
     {
+        $this->authorizeManager();
         if ($bonus->payroll_id) {
             return back()->withErrors(['bonus' => 'Already paid in a payroll run.']);
         }
