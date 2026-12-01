@@ -124,7 +124,7 @@ The installer's first step checks PHP, extensions and writable folders and tells
 
 ### Option A — install the release package (recommended for buyers)
 
-Release packages are delivered from your [order page](https://license.shaishad.com/account) after purchase; they are not committed to this repository. A release bundles `vendor/`, so the server does not need Composer.
+Release packages are attached to the [v1.0.0 release](https://github.com/syedshaishad/crm/releases/tag/v1.0.0) and also delivered from your [order page](https://license.shaishad.com/account) after purchase. They are release assets, not files committed to this repository, and each bundles `vendor/`, so the server does not need Composer. Verify the download against `SHA256SUMS.txt` on the same release page.
 
 1. **Buy a licence** at the [store](https://license.shaishad.com/store/crm) and keep the key and your order's API credentials handy.
 2. **Upload and extract** `crm-v1.0.0.zip` outside the web root, for example `/home/USER/crm-app`.
