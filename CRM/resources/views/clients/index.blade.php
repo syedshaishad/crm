@@ -12,6 +12,16 @@
   $statusUrl = function ($s) {
     return route('clients.index', array_merge(request()->except(['page', 'status']), $s ? ['status' => $s] : []));
   };
+  $clientPals = [
+    ['cover'=>'linear-gradient(135deg,#0a2f6b 0%,#0a5fd0 55%,#4f9cf9 100%)','band'=>'#0b4fae'],
+    ['cover'=>'linear-gradient(135deg,#0a4d35 0%,#0f7049 55%,#2fb37a 100%)','band'=>'#0f7049'],
+    ['cover'=>'linear-gradient(135deg,#6b2b00 0%,#c2570b 55%,#f0a03c 100%)','band'=>'#a8480a'],
+    ['cover'=>'linear-gradient(135deg,#5b1040 0%,#a81d5c 55%,#e05a8a 100%)','band'=>'#941850'],
+    ['cover'=>'linear-gradient(135deg,#3a1580 0%,#6127c9 55%,#9a6bf0 100%)','band'=>'#4e1fa8'],
+    ['cover'=>'linear-gradient(135deg,#0a3f45 0%,#0f7b7b 55%,#3fb9ae 100%)','band'=>'#0d6b6b'],
+    ['cover'=>'linear-gradient(135deg,#1a1717 0%,#3b3535 55%,#6b6666 100%)','band'=>'#2a2626'],
+    ['cover'=>'linear-gradient(135deg,#4d3a06 0%,#8f6a06 55%,#d8a51f 100%)','band'=>'#7a5805'],
+  ];
 @endphp
 
 <div class="page-head cl-head">
@@ -59,7 +69,7 @@
   </div>
 </div>
 
-<div class="card cl-card" data-ajax-region="clients-list">
+<div class="card cl-card proj-shell" data-ajax-region="clients-list">
   <div class="card-head cl-card-head">
     <div>
       <h2>Client list</h2>
@@ -110,87 +120,78 @@
     <button class="btn sm danger" data-bulk-apply="delete">Delete</button>
   </div>
 
-  <div class="tbl-scroll roomy cl-table-scroll">
-      <table class="tbl cl-table">
-        <thead>
-          <tr>
-            <th class="cl-c-check"><input type="checkbox" data-bulk-all title="Select all" aria-label="Select all clients"></th>
-            <th class="cl-c-client">Client</th>
-            <th class="cl-c-contact">Contact</th>
-            <th class="cl-c-since">Since</th>
-            <th class="cl-c-projects">Projects</th>
-            <th class="cl-c-status">Status</th>
-            <th class="cl-c-outstanding">Outstanding</th>
-            <th class="cl-c-actions" aria-label="Actions"></th>
-          </tr>
-        </thead>
-        <tbody>
-          @forelse($clients as $c)
-            @php
-              $bal = max(0, ($c->billed ?? 0) - ($c->collected ?? 0));
-              $isActive = ($c->status ?? 'active') === 'active';
-              $initials = strtoupper(mb_substr(trim($c->company ?: $c->name), 0, 1));
-            @endphp
-            <tr>
-              <td class="cl-c-check"><input type="checkbox" class="bulk-check" value="{{ $c->id }}" title="Select {{ $c->name }}" aria-label="Select {{ $c->name }}"></td>
-              <td class="cl-c-client">
-                <div class="cl-client">
-                  <span class="cl-avatar" aria-hidden="true">{{ $initials ?: '?' }}</span>
-                  <div class="cl-client-txt">
-                    <a class="cl-client-name" href="{{ route('clients.show', $c) }}">{{ $c->company ?: $c->name }}</a>
-                    @if($c->company)<span class="cl-sub">{{ $c->name }}</span>@endif
-                  </div>
-                </div>
-              </td>
-              <td class="cl-c-contact">
-                <div class="cl-contact">
-                  @if($c->phone)<a class="cl-phone" href="tel:{{ preg_replace('/\D+/', '', $c->phone) }}">{{ $c->phone }}</a>@endif
-                  @if($c->email)<a class="cl-email" href="mailto:{{ $c->email }}">{{ $c->email }}</a>@endif
-                  @if(! $c->phone && ! $c->email)<span class="cl-dash">—</span>@endif
-                </div>
-              </td>
-              <td class="cl-c-since"><span class="cl-since" title="{{ d($c->created_at, 'j M Y') }}">{{ d($c->created_at, 'M Y') }}</span></td>
-              <td class="cl-c-projects">
-                @if($c->projects_count > 0)
-                  <a class="cl-count" href="{{ route('clients.show', $c) }}" title="{{ $c->projects_count }} {{ \Illuminate\Support\Str::plural('project', $c->projects_count) }}">{{ $c->projects_count }}</a>
-                @else
-                  <span class="cl-dash">—</span>
-                @endif
-              </td>
-              <td class="cl-c-status"><span class="cl-status {{ $isActive ? 'is-active' : 'is-inactive' }}"><i></i>{{ ucfirst($c->status ?? 'active') }}</span></td>
-              <td class="cl-c-outstanding">
-                @if($bal > 0)
-                  <b class="cl-money">{{ money($bal) }}</b>
-                @else
-                  <span class="cl-settled"><i></i>Settled</span>
-                @endif
-              </td>
-              <td class="cl-c-actions">
-                <div class="cl-actions">
-                  <a class="cl-act" href="{{ route('clients.show', $c) }}" title="Open client" aria-label="Open {{ $c->name }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg></a>
-                  <a class="cl-act" href="{{ route('clients.edit', $c) }}" title="Edit client" aria-label="Edit {{ $c->name }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></a>
-                  <form method="POST" action="{{ route('clients.destroy', $c) }}" data-confirm="Delete client {{ $c->name }}? Projects, tasks and invoices will be affected.">@csrf @method('DELETE')<button class="cl-act is-danger" title="Delete client" aria-label="Delete {{ $c->name }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button></form>
-                </div>
-              </td>
-            </tr>
-          @empty
-            <tr>
-              <td colspan="8">
-                <div class="cl-empty">
-                  <span class="cl-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10M8 7h4M8 11h4M8 15h4M2 21h20"/></svg></span>
-                  <strong>No clients found</strong>
-                  <p>{{ $hasFilters ? 'Try a different search or clear the filters.' : 'Add your first client to start building your directory.' }}</p>
-                  <div class="cl-empty-actions">
-                    @if($hasFilters)<a class="btn sm sec" href="{{ $clearUrl }}">Clear filters</a>@endif
-                    <a class="btn sm" href="{{ route('clients.create') }}">Add client</a>
-                  </div>
-                </div>
-              </td>
-            </tr>
-          @endforelse
-        </tbody>
-      </table>
-    </div>
+  <div class="proj-grid">
+    <a class="proj-add" href="{{ route('clients.create') }}">
+      <span class="pj-add-plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+      <b>Add New Client</b>
+      <span>Another client, another adventure</span>
+    </a>
+    @forelse($clients as $c)
+      @php
+        $bal = max(0, ($c->billed ?? 0) - ($c->collected ?? 0));
+        $isActive = ($c->status ?? 'active') === 'active';
+        $display = $c->company ?: $c->name;
+        $contact = $c->email ?: ($c->phone ?: ($c->company ? $c->name : 'No contact'));
+        $balTxt = $bal <= 0 ? 'Settled'
+          : ($bal >= 10000000 ? 'INR '.number_format($bal / 10000000, 1).'Cr'
+          : ($bal >= 100000 ? 'INR '.number_format($bal / 100000, 1).'L'
+          : ($bal >= 1000 ? 'INR '.number_format($bal / 1000, 0).'K'
+          : 'INR '.number_format($bal, 0))));
+        $pal = $clientPals[crc32(strtolower(trim($display))) % count($clientPals)];
+        $mono = '';
+        foreach (array_slice(preg_split('/\s+/', trim($display)) ?: [], 0, 2) as $cw) {
+            $mono .= mb_strtoupper(mb_substr($cw, 0, 1));
+        }
+      @endphp
+      <article class="proj-card" style="--pj-band:{{ $pal['band'] }};--pj-cover:{{ $pal['cover'] }}">
+        <div class="pj-cover">
+          <span class="pj-mono" aria-hidden="true">{{ $mono }}</span>
+          <div class="pj-top">
+            <span class="pj-state" style="--pj-dot:{{ $isActive ? 'var(--dc-green)' : 'var(--dc-muted)' }}"><i></i>{{ $isActive ? 'Active' : 'Inactive' }}</span>
+            <label class="pj-pick" title="Select {{ $c->name }}">
+              <input type="checkbox" class="bulk-check" value="{{ $c->id }}" aria-label="Select {{ $c->name }}">
+              <span class="pj-pick-box" aria-hidden="true"></span>
+              <span class="pj-pick-txt">Select</span>
+            </label>
+          </div>
+          <div class="pj-stats">
+            <span class="pj-stat"><i>Projects</i><b>{{ $c->projects_count }}</b></span>
+            <span class="pj-stat"><i>Outstanding</i><b>{{ $balTxt }}</b></span>
+            <span class="pj-stat"><i>Since</i><b>{{ d($c->created_at, 'M Y') ?: '—' }}</b></span>
+          </div>
+        </div>
+        <div class="pj-band">
+          <div class="pj-band-text">
+            <h3><a class="ix-name" href="{{ route('clients.show', $c) }}">{{ $display }}</a></h3>
+            <div class="pj-band-sub">{{ $contact }}</div>
+          </div>
+          @if($c->documents_count > 0)
+            <span class="pj-files" title="{{ $c->documents_count }} {{ \Illuminate\Support\Str::plural('file', $c->documents_count) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5L10.5 18a2 2 0 0 1-3-3l8-8"/></svg>{{ $c->documents_count }}</span>
+          @endif
+          <details class="pj-menu">
+            <summary aria-label="Actions for {{ $c->name }}" title="Client actions"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></summary>
+            <div class="pj-menu-list">
+              <a class="ix-name" href="{{ route('clients.show', $c) }}">Open client</a>
+              <a class="ix-name" href="{{ route('clients.edit', $c) }}">Edit details</a>
+              @if(user_can('documents', 'view'))
+                <a class="ix-name" href="{{ route('documents.index', ['client_id' => $c->id]) }}">Files ({{ $c->documents_count }})</a>
+              @endif
+              @if(user_can('billing', 'view'))
+                <a class="ix-name" href="{{ route('clients.ledger', $c) }}">Ledger</a>
+              @endif
+              <form method="POST" action="{{ route('clients.destroy', $c) }}" data-confirm="Delete client {{ $c->name }}? Projects, tasks and invoices will be affected.">@csrf @method('DELETE')<button class="pj-del">Delete client</button></form>
+            </div>
+          </details>
+        </div>
+      </article>
+    @empty
+      <div class="proj-empty">
+        <b>No clients found</b>
+        <span>{{ $hasFilters ? 'Try a different search or clear the filters.' : 'Add your first client to start building your directory.' }}</span>
+        @if($hasFilters)<a class="btn sm sec" href="{{ $clearUrl }}">Clear filters</a>@endif
+      </div>
+    @endforelse
+  </div>
   {{ $clients->links() }}
 </div>
 

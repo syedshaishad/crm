@@ -6,7 +6,7 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>@yield('title', 'Dashboard') — {{ $brand['company_name'] ?? $brand['app_name'] ?? config('app.name') }}</title>
 @if(!empty($brand['favicon_path']))<link rel="icon" href="{{ asset('storage/'.$brand['favicon_path']) }}">@else<link rel="icon" href="{{ asset('favicon.ico') }}">@endif
-<link rel="stylesheet" href="{{ asset('assets/css/app.css').'?v=169' }}">
+<link rel="stylesheet" href="{{ asset('assets/css/app.css').'?v=178' }}">
 <link rel="preload" href="{{ asset('assets/fonts/onest-var.woff2') }}" as="font" type="font/woff2" crossorigin>
 @include('brand.theme')
 @yield('head')
@@ -334,6 +334,6 @@ window.CRM_VIEWS = {
   token: @json(csrf_token())
 };
 </script>
-<script src="{{ asset('assets/js/app.js').'?v=87' }}"></script>
+<script src="{{ asset('assets/js/app.js').'?v=91' }}"></script>
 </body>
 </html>

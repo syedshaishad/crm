@@ -34,16 +34,16 @@ class SendReminders extends Command
         }
 
         $yday = now()->subDay()->toDateString();
-        $yGot = (float) DB::table('payments')->whereDate('paid_on', $yday)->sum('amount');
-        $yCount = (int) DB::table('payments')->whereDate('paid_on', $yday)->count();
-        $dueToday = DB::table('invoices')->whereNotIn('status', ['paid', 'cancelled', 'draft'])
+        $yGot = (float) db_live('payments')->whereDate('paid_on', $yday)->sum('amount');
+        $yCount = (int) db_live('payments')->whereDate('paid_on', $yday)->count();
+        $dueToday = db_live('invoices')->whereNotIn('status', ['paid', 'cancelled', 'draft'])
             ->whereDate('due_date', $today)->selectRaw('COUNT(*) c, COALESCE(SUM(total - paid_amount),0) b')->first();
         $lines[] = '• Yesterday: '.money($yGot).' collected ('.$yCount.' receipts) to start the day.';
         if (($dueToday->c ?? 0) > 0) {
             $lines[] = '• Due today: '.money(max(0, $dueToday->b)).' across '.$dueToday->c.' invoice(s) — chase before EOD.';
         }
 
-        $followups = DB::table('leads')->whereNotIn('stage', ['won', 'lost'])
+        $followups = db_live('leads')->whereNotIn('stage', ['won', 'lost'])
             ->whereNotNull('follow_up_on')->where('follow_up_on', '<=', now()->addDays(1)->toDateString())
             ->orderBy('follow_up_on')->limit(20)->get(['name', 'company', 'phone', 'follow_up_on']);
         foreach ($followups as $l) {
@@ -52,7 +52,7 @@ class SendReminders extends Command
         }
         // Nurture: open leads gone quiet (no touch for staleDays) that have no follow-up date at all.
         $cutoff = now()->subDays(\Modules\Leads\Lead::staleDays())->toDateTimeString();
-        $stale = DB::table('leads')->whereNotIn('stage', ['won', 'lost'])->whereNull('follow_up_on')
+        $stale = db_live('leads')->whereNotIn('stage', ['won', 'lost'])->whereNull('follow_up_on')
             ->where('updated_at', '<', $cutoff)
             ->orderBy('updated_at')->limit(10)->get(['name', 'company', 'phone', 'stage', 'updated_at']);
         foreach ($stale as $l) {
@@ -76,30 +76,30 @@ class SendReminders extends Command
             $lines[] = '• Meeting today '.d($m->starts_at, 'h:i A').': '.$m->title.' ('.$m->duration_minutes.'m).';
         }
 
-        $tasks = DB::table('tasks')->whereNotIn('status', ['done'])
+        $tasks = db_live('tasks')->whereNotIn('status', ['done'])
             ->whereNotNull('due_date')->where('due_date', '<=', $today)
             ->orderBy('due_date')->limit(20)->get(['title', 'due_date']);
         foreach ($tasks as $t) {
             $lines[] = '• Task '.($t->due_date < $today ? 'OVERDUE' : 'due today').': '.$t->title.' ('.d($t->due_date, 'j M Y').')';
         }
 
-        $overdue = DB::table('invoices')->where('status', 'overdue')
+        $overdue = db_live('invoices')->where('status', 'overdue')
             ->orderBy('due_date')->limit(20)->get(['number', 'client_id', 'total', 'paid_amount', 'due_date']);
         foreach ($overdue as $i) {
-            $c = DB::table('clients')->where('id', $i->client_id)->first();
+            $c = db_live('clients')->where('id', $i->client_id)->first();
             $bal = max(0, (float) $i->total - (float) $i->paid_amount);
             $lines[] = '• Overdue invoice '.$i->number.' — '.($c->company ?? $c->name ?? '').' owes '.money($bal).' (due '.d($i->due_date, 'j M Y').')';
         }
 
-        $expiring = DB::table('proposals')->where('status', 'sent')->whereNotNull('valid_until')
+        $expiring = db_live('proposals')->where('status', 'sent')->whereNotNull('valid_until')
             ->where('valid_until', '<=', now()->addDays(3)->toDateString())
             ->orderBy('valid_until')->limit(20)->get(['number', 'client_id', 'total', 'valid_until']);
         foreach ($expiring as $p) {
-            $c = DB::table('clients')->where('id', $p->client_id)->first();
+            $c = db_live('clients')->where('id', $p->client_id)->first();
             $lines[] = '• Proposal '.$p->number.' ('.($c->company ?? $c->name ?? '').', '.money($p->total).') expires '.d($p->valid_until, 'j M Y');
         }
 
-        $amc = DB::table('amc_contracts')->join('clients', 'clients.id', '=', 'amc_contracts.client_id')
+        $amc = db_live('amc_contracts')->join('clients', 'clients.id', '=', 'amc_contracts.client_id')
             ->whereNotNull('amc_contracts.end_date')
             ->where('amc_contracts.end_date', '<=', now()->addDays(30)->toDateString())
             ->orderBy('amc_contracts.end_date')->limit(20)
@@ -109,7 +109,7 @@ class SendReminders extends Command
             $lines[] = '• AMC '.$a->number.' ('.($a->company ?: $a->name).' — '.$a->title.') '.$when;
         }
 
-        $pendExp = DB::table('expenses')->where('status', 'pending')->orderBy('spent_on')->limit(20)->get(['number', 'title', 'amount', 'spent_on']);
+        $pendExp = db_live('expenses')->where('status', 'pending')->orderBy('spent_on')->limit(20)->get(['number', 'title', 'amount', 'spent_on']);
         foreach ($pendExp as $e) {
             $lines[] = '• Expense '.$e->number.' ('.$e->title.', '.money($e->amount).') awaits manager approval';
         }
@@ -118,7 +118,7 @@ class SendReminders extends Command
         for ($d = 0; $d < 7; $d++) {
             $md[] = now()->addDays($d)->format('m-d');
         }
-        $bday = DB::table('clients')->whereNotNull('birthday')->orderBy('name')->limit(200)->get(['name', 'company', 'birthday']);
+        $bday = db_live('clients')->whereNotNull('birthday')->orderBy('name')->limit(200)->get(['name', 'company', 'birthday']);
         foreach ($bday as $c) {
             if (in_array(substr((string) $c->birthday, 5, 5), $md, true)) {
                 $when = substr((string) $c->birthday, 5, 5) === now()->format('m-d') ? 'TODAY' : d($c->birthday, 'j M');
@@ -126,7 +126,7 @@ class SendReminders extends Command
             }
         }
 
-        $chqs = DB::table('pdc_cheques')->join('clients', 'clients.id', '=', 'pdc_cheques.client_id')            ->whereIn('pdc_cheques.status', ['held', 'bounced'])
+        $chqs = db_live('pdc_cheques')->join('clients', 'clients.id', '=', 'pdc_cheques.client_id')            ->whereIn('pdc_cheques.status', ['held', 'bounced'])
             ->where('pdc_cheques.cheque_date', '<=', now()->addDays((int) $store->get('cheques.alert_days', 7))->toDateString())
             ->orderBy('pdc_cheques.cheque_date')->limit(20)
             ->get(['pdc_cheques.number', 'pdc_cheques.cheque_no', 'pdc_cheques.amount', 'pdc_cheques.cheque_date', 'pdc_cheques.status', 'clients.company', 'clients.name']);
@@ -135,7 +135,7 @@ class SendReminders extends Command
             $lines[] = '• Cheque '.$c->number.' ('.($c->company ?: $c->name).', '.$c->cheque_no.', '.money($c->amount).') '.$what;
         }
 
-        $docs = DB::table('expiry_documents')->whereNotNull('valid_to')
+        $docs = db_live('expiry_documents')->whereNotNull('valid_to')
             ->orderBy('valid_to')->limit(200)->get(['number', 'title', 'category', 'valid_to', 'remind_days']);
         foreach ($docs as $x) {            $edge = \Carbon\Carbon::parse($x->valid_to)->subDays((int) ($x->remind_days ?: 30))->toDateString();
             if ($edge > $today) {

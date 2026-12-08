@@ -1762,6 +1762,8 @@ document.addEventListener('change', function (e) {
 // current and future bulk table gets it with zero view edits.
 function selEnsure(card) {
   if (!card || !card.querySelector('[data-bulk-bar]')) return null;
+  // The footer is table furniture; card grids show the count in the bar.
+  if (!card.querySelector('table')) return null;
   var foot = card.querySelector('.sel-foot');
   if (!foot) {
     foot = document.createElement('div');
@@ -1782,8 +1784,13 @@ function selPaint(card) {
   var boxes = card.querySelectorAll('.bulk-check');
   var n = 0;
   boxes.forEach(function (c) { if (c.checked) n++; });
-  foot.innerHTML = '<span>' + n + ' of ' + boxes.length + ' row(s) selected.</span>';
-  foot.style.display = boxes.length ? '' : 'none';
+  // Only write when something changed: the MutationObserver watches this
+  // subtree, so an unconditional innerHTML write would re-trigger itself
+  // on every animation frame, forever.
+  var html = '<span>' + n + ' of ' + boxes.length + ' row(s) selected.</span>';
+  if (foot.innerHTML !== html) foot.innerHTML = html;
+  var display = boxes.length ? '' : 'none';
+  if (foot.style.display !== display) foot.style.display = display;
 }
 var selQueued = false;
 function selRepaintAll() {
@@ -1792,12 +1799,19 @@ function selRepaintAll() {
   if (window.requestAnimationFrame) {
     requestAnimationFrame(function () {
       selQueued = false;
-      document.querySelectorAll('.card').forEach(selPaint);
+      selRepaintCards();
     });
   } else {
     selQueued = false;
-    document.querySelectorAll('.card').forEach(selPaint);
+    selRepaintCards();
   }
+}
+function selRepaintCards() {
+  // Bulk bars live inside their card; only repaint cards that actually have one.
+  document.querySelectorAll('.card [data-bulk-bar]').forEach(function (bar) {
+    var card = bar.closest('.card');
+    if (card) selPaint(card);
+  });
 }
 document.addEventListener('DOMContentLoaded', selRepaintAll);
 if (document.readyState !== 'loading') selRepaintAll();
@@ -1839,6 +1853,45 @@ try {
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
   else apply();
+})();
+
+// Sidebar scroll memory. Every menu click reloads the page, which used to
+// snap the menu back to the top; keep the last position and, after a
+// navigation, make sure the item that was clicked (now the active one) is
+// still visible.
+(function sideScroll() {
+  var nav = document.querySelector('.dc-tr');
+  if (!nav) return;
+  var KEY = 'sidenav.scroll';
+  function read() {
+    try { return parseInt(sessionStorage.getItem(KEY) || '0', 10) || 0; }
+    catch (e) { return 0; }
+  }
+  function save() {
+    try { sessionStorage.setItem(KEY, String(nav.scrollTop)); } catch (e) {}
+  }
+  function restore() {
+    var y = read();
+    if (y > 0) nav.scrollTop = y;
+    var active = nav.querySelector('a.on, a[aria-current="page"]');
+    if (!active) return;
+    var nr = nav.getBoundingClientRect(), ar = active.getBoundingClientRect();
+    if (!nr.height) return;
+    if (ar.top < nr.top || ar.bottom > nr.bottom) {
+      nav.scrollTop += (ar.top - nr.top) - (nr.height - ar.height) / 2;
+    }
+  }
+  nav.addEventListener('scroll', save, { passive: true });
+  // Wait for layout (and the group open/close pass) before touching scrollTop;
+  // an assignment while the document is still parsing is dropped.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restore);
+  else restore();
+  // The mobile drawer is hidden until opened; restore when it appears.
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-nav-toggle]') && document.body.classList.contains('nav-open')) {
+      requestAnimationFrame(restore);
+    }
+  });
 })();
 (function () {
   var audioCtx = null;
@@ -2059,4 +2112,10 @@ try {
       window.setTimeout(function () { pending = false; labelTables(); }, 120);
     }).observe(document.body, { childList: true, subtree: true });
   }
+  // Project gallery: close the per-card action menu when clicking elsewhere.
+  document.addEventListener('click', function (e) {
+    document.querySelectorAll('details.pj-menu[open]').forEach(function (d) {
+      if (!d.contains(e.target)) d.removeAttribute('open');
+    });
+  });
 })();

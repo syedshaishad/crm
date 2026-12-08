@@ -22,7 +22,7 @@ class ProjectController extends Controller
     }
     public function index(Request $r)
     {
-        $q = Project::with('client')->withCount('tasks')->withCount(['tasks as done_tasks_count' => fn ($c) => $c->where('status', 'done')])->withSum('expenses as costs_sum', 'amount')->withSum(['invoices as billed_sum' => fn ($c) => $c->whereIn('status', ['sent', 'partial', 'paid', 'overdue'])], 'total')->orderByDesc('id');
+        $q = Project::with('client')->with(['documents' => fn ($d) => $d->latest('id')->limit(2)])->withCount('tasks')->withCount('documents')->withCount(['tasks as done_tasks_count' => fn ($c) => $c->where('status', 'done')])->withSum('expenses as costs_sum', 'amount')->withSum(['invoices as billed_sum' => fn ($c) => $c->whereIn('status', ['sent', 'partial', 'paid', 'overdue'])], 'total')->orderByDesc('id');
         if ($r->filled('q')) {
             $s = '%'.$r->q.'%';
             $q->where(fn ($w) => $w->where('name', 'like', $s)->orWhereHas('client', fn ($c) => $c->where('name', 'like', $s)));

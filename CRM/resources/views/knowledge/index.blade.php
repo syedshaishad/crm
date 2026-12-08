@@ -18,7 +18,7 @@
 </div>
 
 <div class="kb-layout" data-ajax-region="kb-page">
-  <div class="kb-main">
+  <div>
     <div class="card kb-list-card">
       <form method="GET" data-ajax-filter data-region="kb-page" class="kb-toolbar noprint">
         <label class="kb-search">

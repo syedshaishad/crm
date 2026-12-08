@@ -271,12 +271,25 @@ if (! function_exists('upi_qr_svg')) {
     }
 }
 
+if (! function_exists('db_live')) {
+    // Query builder that skips trashed rows. SoftDeletes only scopes Eloquent
+    // queries; raw aggregates would otherwise count records sitting in Trash.
+    // Do NOT use it where trashed rows must stay visible (e.g. document numbers).
+    function db_live(string $table)
+    {
+        static $soft = ['clients', 'projects', 'tasks', 'invoices', 'payments', 'expenses', 'proposals', 'leads', 'products', 'amc_contracts', 'pdc_cheques', 'expiry_documents'];
+        $q = DB::table($table);
+
+        return in_array($table, $soft, true) ? $q->whereNull($table.'.deleted_at') : $q;
+    }
+}
+
 if (! function_exists('client_outstanding')) {
     // Unpaid across non-cancelled invoices, net of unlinked advance payments.
     function client_outstanding(int $clientId): float
     {
         try {
-            $row = DB::table('invoices')->where('client_id', $clientId)->whereNotIn('status', ['cancelled'])
+            $row = db_live('invoices')->where('client_id', $clientId)->whereNotIn('status', ['cancelled'])
                 ->selectRaw('COALESCE(SUM(total),0) t, COALESCE(SUM(paid_amount),0) p, COALESCE(SUM(writeoff_amount),0) w')->first();
 
             return max(0, (float) ($row->t ?? 0) - (float) ($row->p ?? 0) - (float) ($row->w ?? 0) - client_advance($clientId));

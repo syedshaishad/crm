@@ -72,10 +72,10 @@
       @csrf
       <span class="ix-quick-lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>New rule</span>
       <label class="au-f is-name" for="au-name"><span>Rule name</span><input id="au-name" class="in" name="name" required maxlength="150" placeholder="e.g. Chase stale leads" autocomplete="off"></label>
-      <label class="au-f is-trigger" for="au-trigger"><span>When</span><select id="au-trigger" class="in" name="trigger">@foreach($triggers as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach</select></label>
-      <label class="au-f is-days" for="au-days"><span>After</span><span class="au-days"><input id="au-days" class="in" type="number" min="0" max="365" name="after_days" value="3" autocomplete="off"><small>days</small></span></label>
-      <label class="au-f is-action" for="au-action"><span>Do</span><select id="au-action" class="in" name="action">@foreach($actions as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach</select></label>
-      <label class="au-f is-target" for="au-target"><span>Reassign to</span><select id="au-target" class="in" name="reassign_to"><option value="">— Not needed —</option>@foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></label>
+      <label class="au-f" for="au-trigger"><span>When</span><select id="au-trigger" class="in" name="trigger">@foreach($triggers as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach</select></label>
+      <label class="au-f" for="au-days"><span>After</span><span class="au-days"><input id="au-days" class="in" type="number" min="0" max="365" name="after_days" value="3" autocomplete="off"><small>days</small></span></label>
+      <label class="au-f" for="au-action"><span>Do</span><select id="au-action" class="in" name="action">@foreach($actions as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach</select></label>
+      <label class="au-f" for="au-target"><span>Reassign to</span><select id="au-target" class="in" name="reassign_to"><option value="">— Not needed —</option>@foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></label>
       <button class="btn sm au-save">Save rule</button>
     </form>
 
@@ -136,7 +136,7 @@
   </div>
 
   @if($firings->isNotEmpty())
-    <div class="card ix-card au-firings">
+    <div class="card ix-card">
       <div class="card-head ix-card-head">
         <div><h3>Recent firings</h3><span class="hint">{{ $firings->count() }} most recent · newest first</span></div>
       </div>

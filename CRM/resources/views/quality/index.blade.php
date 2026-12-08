@@ -22,7 +22,7 @@
 </div>
 
 <div class="ql-layout">
-  <div class="ql-main">
+  <div>
     <section class="card ql-card" data-ajax-region="q-list">
       <div class="card-head ql-card-head">
         <div>

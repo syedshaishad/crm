@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 @section('title','Reports')
 @section('content')
 @php
@@ -63,7 +63,7 @@
 @endphp
 <svg class="trend" viewBox="0 0 {{ $W }} {{ $H }}" role="img" aria-label="Revenue trend">
   <defs><linearGradient id="revfill" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="var(--dc-blue)" stop-opacity="0.32"/><stop offset="1" stop-color="var(--dc-blue)" stop-opacity="0.02"/>
+    <stop offset="0" stop-color="var(--dc-green)" stop-opacity="0.32"/><stop offset="1" stop-color="var(--dc-green)" stop-opacity="0.02"/>
   </linearGradient></defs>
   @for($g = 0; $g <= 3; $g++)
     @php $gy = $PT + $g * ($plotH / 3); $gv = $tMax * (1 - $g / 3); @endphp
@@ -71,13 +71,13 @@
     <text class="ax" x="{{ $PL - 8 }}" y="{{ round($gy + 4, 1) }}" text-anchor="end">{{ $short($gv) }}</text>
   @endfor
   <path class="area" d="{{ $area }}" fill="url(#revfill)"/>
-  <path class="ln" d="{{ $line }}" fill="none" stroke="var(--dc-blue)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="ln" d="{{ $line }}" fill="none" stroke="var(--dc-green)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
   @foreach($pts as $i => $p)
     @if($i === count($pts) - 1)
-      <circle class="halo" cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="9" fill="var(--dc-blue)" opacity="0.18"/>
-      <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="5.5" fill="var(--dc-blue)" stroke="var(--dc-panel)" stroke-width="2.5"><title>{{ $p['label'] }}: {{ money($p['value']) }}</title></circle>
+      <circle class="halo" cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="9" fill="var(--dc-green)" opacity="0.18"/>
+      <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="5.5" fill="var(--dc-green)" stroke="var(--dc-panel)" stroke-width="2.5"><title>{{ $p['label'] }}: {{ money($p['value']) }}</title></circle>
     @else
-      <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="4" fill="var(--dc-panel)" stroke="var(--dc-blue)" stroke-width="2.5"><title>{{ $p['label'] }}: {{ money($p['value']) }}</title></circle>
+      <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="4" fill="var(--dc-panel)" stroke="var(--dc-green)" stroke-width="2.5"><title>{{ $p['label'] }}: {{ money($p['value']) }}</title></circle>
     @endif
   @endforeach
 </svg>

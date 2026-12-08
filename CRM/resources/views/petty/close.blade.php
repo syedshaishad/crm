@@ -28,7 +28,7 @@
   <div class="ix-metric"><span class="ix-metric-lbl">Cheques to deposit</span><b class="ix-metric-val">{{ $dueCheques }}</b><span class="ix-metric-sub">date reached</span></div>
 </div>
 
-<div class="card ix-card dc-card">
+<div class="card ix-card">
   <div class="card-head ix-card-head">
     <div><h2>Close · {{ d($today, 'j F Y') }}</h2><span class="hint">Count the drawer and tick off the day.</span></div>
     @if($done)

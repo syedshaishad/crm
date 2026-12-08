@@ -17,16 +17,16 @@ class ReportController extends Controller
     public function index(Request $r)
     {
         [$from, $to] = $this->period($r);
-        $revenue = DB::table('payments')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)->sum('amount');
-        $expenses = DB::table('expenses')->where('status','approved')->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)->sum('amount');
-        $byStatus = DB::table('invoices')->whereDate('issue_date', '>=', $from)->whereDate('issue_date', '<=', $to)->select('status', DB::raw('COUNT(*) c'), DB::raw('SUM(total) t'))->groupBy('status')->get();
-        $byCategory = DB::table('expenses')->where('status','approved')->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)
+        $revenue = db_live('payments')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)->sum('amount');
+        $expenses = db_live('expenses')->where('status','approved')->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)->sum('amount');
+        $byStatus = db_live('invoices')->whereDate('issue_date', '>=', $from)->whereDate('issue_date', '<=', $to)->select('status', DB::raw('COUNT(*) c'), DB::raw('SUM(total) t'))->groupBy('status')->get();
+        $byCategory = db_live('expenses')->where('status','approved')->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)
             ->select('category', DB::raw('COUNT(*) c'), DB::raw('SUM(amount) t'))->groupBy('category')->orderByDesc('t')->get();
         // Revenue trend: last 6 months for the SVG line.
         $trend = [];
         for ($m = 5; $m >= 0; $m--) {
             $dd = now()->subMonths($m);
-            $trend[] = ['label' => $dd->format('M'), 'value' => (float) DB::table('payments')->whereYear('paid_on', $dd->year)->whereMonth('paid_on', $dd->month)->sum('amount')];
+            $trend[] = ['label' => $dd->format('M'), 'value' => (float) db_live('payments')->whereYear('paid_on', $dd->year)->whereMonth('paid_on', $dd->month)->sum('amount')];
         }
         $trendMax = max(1, collect($trend)->max('value'));
 
@@ -37,17 +37,17 @@ class ReportController extends Controller
     public function breakdown(Request $r)
     {
         [$from, $to] = $this->period($r);
-        $byStatus = DB::table('invoices')->whereDate('issue_date', '>=', $from)->whereDate('issue_date', '<=', $to)->select('status', DB::raw('COUNT(*) c'), DB::raw('SUM(total) t'))->groupBy('status')->orderByDesc('t')->get();
-        $byClient = DB::table('invoices')->join('clients', 'clients.id', '=', 'invoices.client_id')
+        $byStatus = db_live('invoices')->whereDate('issue_date', '>=', $from)->whereDate('issue_date', '<=', $to)->select('status', DB::raw('COUNT(*) c'), DB::raw('SUM(total) t'))->groupBy('status')->orderByDesc('t')->get();
+        $byClient = db_live('invoices')->join('clients', 'clients.id', '=', 'invoices.client_id')
             ->whereDate('invoices.issue_date', '>=', $from)->whereDate('invoices.issue_date', '<=', $to)
             ->select('clients.name', DB::raw('COUNT(*) invoices'), DB::raw('SUM(invoices.total) total'))
             ->groupBy('clients.name')->orderByDesc('total')->limit(10)->get();
-        $byProject = DB::table('expenses')->where('expenses.status', 'approved')->leftJoin('projects', 'projects.id', '=', 'expenses.project_id')
+        $byProject = db_live('expenses')->where('expenses.status', 'approved')->leftJoin('projects', 'projects.id', '=', 'expenses.project_id')
             ->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)
             ->select(DB::raw("COALESCE(projects.name,'General') as project"), DB::raw('SUM(expenses.amount) t'))->groupBy('project')->orderByDesc('t')->get();
-        $byMethod = DB::table('payments')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)
+        $byMethod = db_live('payments')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)
             ->select('method', DB::raw('COUNT(*) c'), DB::raw('SUM(amount) t'))->groupBy('method')->orderByDesc('t')->get();
-        $projBilled = DB::table('invoices')->leftJoin('projects', 'projects.id', '=', 'invoices.project_id')
+        $projBilled = db_live('invoices')->leftJoin('projects', 'projects.id', '=', 'invoices.project_id')
             ->whereIn('invoices.status', ['sent', 'partial', 'paid', 'overdue'])
             ->whereDate('invoices.issue_date', '>=', $from)->whereDate('invoices.issue_date', '<=', $to)
             ->select(DB::raw("COALESCE(projects.name,'General') as project"), DB::raw('SUM(invoices.total) b'))->groupBy('project')->pluck('b', 'project');
@@ -59,7 +59,7 @@ class ReportController extends Controller
     public function exports(Request $r)
     {
         [$from, $to] = $this->period($r);
-        $ledgerClients = DB::table('clients')->orderBy('company')->orderBy('name')->get(['id', 'name', 'company']);
+        $ledgerClients = db_live('clients')->orderBy('company')->orderBy('name')->get(['id', 'name', 'company']);
 
         return view('reports.exports', compact('from', 'to', 'ledgerClients'));
     }
@@ -77,11 +77,11 @@ class ReportController extends Controller
         $from = $start->toDateString();
         $to = $start->copy()->endOfMonth()->toDateString();
 
-        $collected = DB::table('payments')->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
+        $collected = db_live('payments')->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
             ->whereDate('payments.paid_on', '>=', $from)->whereDate('payments.paid_on', '<=', $to)
             ->select('invoices.assigned_to as uid', DB::raw('SUM(payments.amount) t'), DB::raw('COUNT(*) c'))
             ->groupBy('invoices.assigned_to')->get()->keyBy(fn ($x) => $x->uid ?? 0);
-        $billed = DB::table('invoices')->where('status', '!=', 'cancelled')
+        $billed = db_live('invoices')->where('status', '!=', 'cancelled')
             ->whereDate('issue_date', '>=', $from)->whereDate('issue_date', '<=', $to)
             ->select('created_by as uid', DB::raw('SUM(total) t'), DB::raw('COUNT(*) c'))
             ->groupBy('created_by')->get()->keyBy('uid');
@@ -95,7 +95,7 @@ class ReportController extends Controller
             'invoices' => (int) ($billed[$u->id]->c ?? 0),
         ])->sortByDesc('collected')->values();
         $unassigned = ['collected' => (float) ($collected[0]->t ?? 0), 'receipts' => (int) ($collected[0]->c ?? 0)];
-        $unbilled = ['billed' => (float) DB::table('invoices')->where('status', '!=', 'cancelled')->whereNull('created_by')
+        $unbilled = ['billed' => (float) db_live('invoices')->where('status', '!=', 'cancelled')->whereNull('created_by')
             ->whereDate('issue_date', '>=', $from)->whereDate('issue_date', '<=', $to)->sum('total')];
         $prev = $start->copy()->subMonth()->format('Y-m');
         $next = $start->copy()->addMonth()->gt(now()->startOfMonth()) ? null : $start->copy()->addMonth()->format('Y-m');
@@ -118,7 +118,7 @@ class ReportController extends Controller
     public function proposals(Request $r)
     {
         [$from, $to] = $this->period($r);
-        $rows = DB::table('proposals')->join('clients', 'clients.id', '=', 'proposals.client_id')
+        $rows = db_live('proposals')->join('clients', 'clients.id', '=', 'proposals.client_id')
             ->whereDate('proposals.issue_date', '>=', $from)->whereDate('proposals.issue_date', '<=', $to)
             ->select('proposals.number', 'proposals.status', 'proposals.total', 'proposals.issue_date', 'proposals.valid_until', 'proposals.lost_reason', 'proposals.competitor', 'proposals.close_reason', 'clients.name', 'clients.company')
             ->orderByDesc('proposals.total')->get();
@@ -179,13 +179,13 @@ class ReportController extends Controller
     public function clients(Request $r)
     {
         [$from, $to] = $this->period($r);
-        $received = DB::table('payments')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)
+        $received = db_live('payments')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)
             ->select('client_id', DB::raw('SUM(amount) t'))->groupBy('client_id')->pluck('t', 'client_id');
-        $costs = DB::table('expenses')->join('projects', 'projects.id', '=', 'expenses.project_id')
+        $costs = db_live('expenses')->join('projects', 'projects.id', '=', 'expenses.project_id')
             ->where('expenses.status', 'approved')
             ->whereDate('expenses.spent_on', '>=', $from)->whereDate('expenses.spent_on', '<=', $to)
             ->select('projects.client_id', DB::raw('SUM(expenses.amount) t'))->groupBy('projects.client_id')->pluck('t', 'projects.client_id');
-        $clients = DB::table('clients')->orderBy('company')->orderBy('name')->get(['id', 'name', 'company']);
+        $clients = db_live('clients')->orderBy('company')->orderBy('name')->get(['id', 'name', 'company']);
         $rows = $clients->map(fn ($c) => [
             'client' => $c, 'received' => (float) ($received[$c->id] ?? 0), 'costs' => (float) ($costs[$c->id] ?? 0),
         ])->map(fn ($x) => $x + ['profit' => round($x['received'] - $x['costs'], 2)])
@@ -197,7 +197,7 @@ class ReportController extends Controller
     /** Receivables ageing: open balances bucketed by days past due. */
     public function receivables(Request $r)
     {
-        $rows = DB::table('invoices')->join('clients', 'clients.id', '=', 'invoices.client_id')
+        $rows = db_live('invoices')->join('clients', 'clients.id', '=', 'invoices.client_id')
             ->whereIn('invoices.status', ['sent', 'partial', 'overdue'])
             ->select('invoices.number', 'invoices.due_date', 'invoices.total', 'invoices.paid_amount', 'invoices.writeoff_amount', 'clients.name', 'clients.company')
             ->orderBy('invoices.due_date')->get()
@@ -227,8 +227,8 @@ class ReportController extends Controller
         }
         $from = $start->toDateString();
         $to = $start->copy()->endOfMonth()->toDateString();
-        $revenue = (float) DB::table('payments')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)->sum('amount');
-        $byCat = DB::table('expenses')->where('status', 'approved')
+        $revenue = (float) db_live('payments')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)->sum('amount');
+        $byCat = db_live('expenses')->where('status', 'approved')
             ->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)
             ->select('category', DB::raw('COUNT(*) c'), DB::raw('SUM(amount) t'))->groupBy('category')->orderByDesc('t')->get();
         $costs = (float) $byCat->sum('t');
@@ -254,10 +254,10 @@ class ReportController extends Controller
         $to = $r->input('to', now()->toDateString());
         $file = "report-{$type}-{$from}-to-{$to}.csv";
         $rows = match ($type) {
-            'expenses' => DB::table('expenses')->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)->orderBy('spent_on')->get(['number', 'spent_on as date', 'title', 'category', 'vendor', 'amount', 'status']),
-            'invoices' => DB::table('invoices')->join('clients', 'clients.id', '=', 'invoices.client_id')->whereDate('invoices.issue_date', '>=', $from)->whereDate('invoices.issue_date', '<=', $to)->orderByDesc('invoices.id')->get(['invoices.number', 'clients.name as client', 'invoices.issue_date as date', 'invoices.status', 'invoices.total', 'invoices.paid_amount']),
-            'clients' => DB::table('clients')->whereDate('created_at', '>=', $from)->whereDate('created_at', '<=', $to)->orderBy('name')->get(['name', 'company', 'email', 'phone', 'gstin', 'state', 'status']),
-            default => DB::table('payments')->join('clients', 'clients.id', '=', 'payments.client_id')->leftJoin('invoices', 'invoices.id', '=', 'payments.invoice_id')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)->orderBy('paid_on')->get(['paid_on as date', 'clients.name as client', 'invoices.number as invoice', 'payments.method', 'payments.reference', 'payments.amount']),
+            'expenses' => db_live('expenses')->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)->orderBy('spent_on')->get(['number', 'spent_on as date', 'title', 'category', 'vendor', 'amount', 'status']),
+            'invoices' => db_live('invoices')->join('clients', 'clients.id', '=', 'invoices.client_id')->whereDate('invoices.issue_date', '>=', $from)->whereDate('invoices.issue_date', '<=', $to)->orderByDesc('invoices.id')->get(['invoices.number', 'clients.name as client', 'invoices.issue_date as date', 'invoices.status', 'invoices.total', 'invoices.paid_amount']),
+            'clients' => db_live('clients')->whereDate('created_at', '>=', $from)->whereDate('created_at', '<=', $to)->orderBy('name')->get(['name', 'company', 'email', 'phone', 'gstin', 'state', 'status']),
+            default => db_live('payments')->join('clients', 'clients.id', '=', 'payments.client_id')->leftJoin('invoices', 'invoices.id', '=', 'payments.invoice_id')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)->orderBy('paid_on')->get(['paid_on as date', 'clients.name as client', 'invoices.number as invoice', 'payments.method', 'payments.reference', 'payments.amount']),
         };
 
         return response()->streamDownload(function () use ($rows) {

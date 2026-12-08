@@ -34,18 +34,19 @@ class DashboardController extends Controller
             ];
         }
 
+        $collectedAll = (float) db_live('payments')->sum('amount');
         $stats = [
-            'clients' => DB::table('clients')->count(),
-            'projects' => DB::table('projects')->count(),
-            'open_tasks' => DB::table('tasks')->whereNotIn('status', ['done', 'completed'])->count(),
-            'unpaid_invoices' => DB::table('invoices')->whereNotIn('status', ['paid', 'cancelled'])->count(),
-            'revenue' => DB::table('payments')->sum('amount'),
-            'expenses' => DB::table('expenses')->where('status','approved')->sum('amount'),
+            'clients' => db_live('clients')->count(),
+            'projects' => db_live('projects')->count(),
+            'open_tasks' => db_live('tasks')->whereNotIn('status', ['done', 'completed'])->count(),
+            'unpaid_invoices' => db_live('invoices')->whereNotIn('status', ['paid', 'cancelled'])->count(),
+            'revenue' => $collectedAll,
+            'expenses' => db_live('expenses')->where('status','approved')->sum('amount'),
         ];
-        $recentInvoices = DB::table('invoices')->orderByDesc('id')->limit(5)->get();
-        $recentTasks = DB::table('tasks')->leftJoin('projects', 'projects.id', '=', 'tasks.project_id')->orderByDesc('tasks.id')->limit(5)->get(['tasks.id', 'tasks.title', 'tasks.status', 'tasks.priority', 'tasks.due_date', 'projects.name as project']);
-        $overdue = DB::table('invoices')->leftJoin('clients', 'clients.id', '=', 'invoices.client_id')->where('invoices.status', 'overdue')->orderBy('due_date')->limit(5)->get(['invoices.*', 'clients.name as client']);
-        $dueSoon = DB::table('tasks')->whereNotIn('status', ['done'])->whereNotNull('due_date')->where('due_date', '<=', now()->addDays(7)->toDateString())->orderBy('due_date')->limit(5)->get();
+        $recentInvoices = db_live('invoices')->orderByDesc('id')->limit(5)->get();
+        $recentTasks = db_live('tasks')->leftJoin('projects', 'projects.id', '=', 'tasks.project_id')->orderByDesc('tasks.id')->limit(5)->get(['tasks.id', 'tasks.title', 'tasks.status', 'tasks.priority', 'tasks.due_date', 'projects.name as project']);
+        $overdue = db_live('invoices')->leftJoin('clients', 'clients.id', '=', 'invoices.client_id')->where('invoices.status', 'overdue')->orderBy('due_date')->limit(5)->get(['invoices.*', 'clients.name as client']);
+        $dueSoon = db_live('tasks')->whereNotIn('status', ['done'])->whereNotNull('due_date')->where('due_date', '<=', now()->addDays(7)->toDateString())->orderBy('due_date')->limit(5)->get();
 
         // Cashflow: last 6 months money in vs money out. One grouped query per
         // table instead of one query per month (cross-platform date expression).
@@ -57,9 +58,9 @@ class DashboardController extends Controller
             : fn ($col) => "DATE_FORMAT({$col}, '%Y-%m-%d')";
         $sixFrom = $ref->copy()->subMonths(5)->startOfMonth()->toDateString();
         $sixTo = $ref->copy()->endOfMonth()->toDateString();
-        $revByMonth = DB::table('payments')->whereBetween('paid_on', [$sixFrom, $sixTo])
+        $revByMonth = db_live('payments')->whereBetween('paid_on', [$sixFrom, $sixTo])
             ->selectRaw($monthExpr('paid_on').' m, SUM(amount) t')->groupBy('m')->pluck('t', 'm');
-        $expByMonth = DB::table('expenses')->where('status', 'approved')->whereBetween('spent_on', [$sixFrom, $sixTo])
+        $expByMonth = db_live('expenses')->where('status', 'approved')->whereBetween('spent_on', [$sixFrom, $sixTo])
             ->selectRaw($monthExpr('spent_on').' m, SUM(amount) t')->groupBy('m')->pluck('t', 'm');
         $months = [];
         for ($m = 5; $m >= 0; $m--) {
@@ -71,31 +72,21 @@ class DashboardController extends Controller
                 'expenses' => (float) ($expByMonth[$key] ?? 0),
             ];
         }
-        $maxBar = max(1, collect($months)->flatMap(fn ($x) => [$x['revenue'], $x['expenses']])->max());
 
         // Money position.
-        $billed = (float) DB::table('invoices')->whereNotIn('status', ['cancelled'])->sum('total');
-        $collected = (float) DB::table('payments')->sum('amount');
+        $billed = (float) db_live('invoices')->whereNotIn('status', ['cancelled'])->sum('total');
+        $collected = $collectedAll;
         $outstanding = max(0, $billed - $collected);
-        $overdueTotal = (float) DB::table('invoices')->where('status', 'overdue')->selectRaw('SUM(total - paid_amount - COALESCE(writeoff_amount,0)) as t')->value('t');
+        $overdueTotal = (float) db_live('invoices')->where('status', 'overdue')->selectRaw('SUM(total - paid_amount - COALESCE(writeoff_amount,0)) as t')->value('t');
         $collectionRate = $billed > 0 ? round($collected / $billed * 100) : 100;
-
-        // Invoice pipeline by status.
-        $pipeline = DB::table('invoices')->select('status', DB::raw('COUNT(*) c'), DB::raw('SUM(total) t'))->groupBy('status')->get();
-        $pipelineTotal = max(1, $pipeline->sum('t'));
 
         // Collection funnel for the hero strip.
         $funnel = [
-            ['label' => 'Collected', 'value' => $collected, 'color' => '#4ade80'],
-            ['label' => 'Overdue', 'value' => (float) $overdueTotal, 'color' => '#f87171'],
-            ['label' => 'Pending', 'value' => max(0, $outstanding - (float) $overdueTotal), 'color' => '#e8b90f'],
+            ['label' => 'Collected', 'value' => $collected, 'color' => 'var(--dc-green)'],
+            ['label' => 'Overdue', 'value' => (float) $overdueTotal, 'color' => 'var(--dc-red)'],
+            ['label' => 'Pending', 'value' => max(0, $outstanding - (float) $overdueTotal), 'color' => 'var(--dc-amber)'],
         ];
         $funnelTotal = max(1, $billed);
-
-        // Today's focus: most urgent open tasks.
-        $focusTasks = DB::table('tasks')->leftJoin('projects', 'projects.id', '=', 'tasks.project_id')
-            ->whereNotIn('tasks.status', ['done'])->orderByRaw('tasks.due_date IS NULL, tasks.due_date')->limit(5)
-            ->get(['tasks.id', 'tasks.title', 'tasks.status', 'tasks.priority', 'tasks.due_date', 'projects.name as project']);
 
         // Mini month calendar with due dots.
         $calY = (int) $ref->format('Y');
@@ -105,17 +96,17 @@ class DashboardController extends Controller
         $dueMap = [];
         $calFrom = sprintf('%04d-%02d-01', $calY, $calM);
         $calTo = date('Y-m-t', mktime(0, 0, 0, $calM, 1, $calY));
-        foreach (DB::table('tasks')->whereNotIn('status', ['done'])->whereNotNull('due_date')->whereBetween('due_date', [$calFrom, $calTo])->selectRaw('date(due_date) d, COUNT(*) c')->groupBy('d')->get() as $r) {
+        foreach (db_live('tasks')->whereNotIn('status', ['done'])->whereNotNull('due_date')->whereBetween('due_date', [$calFrom, $calTo])->selectRaw('date(due_date) d, COUNT(*) c')->groupBy('d')->get() as $r) {
             $dueMap[substr($r->d, 0, 10)]['tasks'] = $r->c;
         }
-        foreach (DB::table('invoices')->whereNotIn('status', ['paid', 'cancelled'])->whereNotNull('due_date')->whereBetween('due_date', [$calFrom, $calTo])->selectRaw('date(due_date) d, COUNT(*) c')->groupBy('d')->get() as $r) {
+        foreach (db_live('invoices')->whereNotIn('status', ['paid', 'cancelled'])->whereNotNull('due_date')->whereBetween('due_date', [$calFrom, $calTo])->selectRaw('date(due_date) d, COUNT(*) c')->groupBy('d')->get() as $r) {
             $dueMap[substr($r->d, 0, 10)]['invoices'] = $r->c;
         }
 
         // Week activity: collections per day, last 7 days (one query).
         $weekFrom = now()->subDays(6)->toDateString();
         $weekTo = now()->toDateString();
-        $payByDay = DB::table('payments')->whereBetween('paid_on', [$weekFrom, $weekTo])
+        $payByDay = db_live('payments')->whereBetween('paid_on', [$weekFrom, $weekTo])
             ->selectRaw($dayExpr('paid_on').' d, SUM(amount) t')->groupBy('d')->pluck('t', 'd');
         $week = [];
         for ($wd = 6; $wd >= 0; $wd--) {
@@ -125,16 +116,12 @@ class DashboardController extends Controller
                 'value' => (float) ($payByDay[$day->toDateString()] ?? 0),
             ];
         }
-        $weekMax = max(1, collect($week)->max('value'));
-
-        // 7-day spark series behind each KPI card: new pipeline value,
-        // invoiced value, and daily profit (collections minus approved spend).
-        // Precomputed SVG paths (viewBox 0 0 120 36) so the view stays dumb.
+        // 7-day series for the weekly panel: new pipeline value per day.
         $series7 = function (string $table, string $dateCol, string $sumCol, ?string $status = null) use ($dayExpr, $weekFrom, $weekTo) {
             $isDateTime = in_array($dateCol, ['created_at', 'updated_at'], true);
             $from = $isDateTime ? $weekFrom.' 00:00:00' : $weekFrom;
             $to = $isDateTime ? $weekTo.' 23:59:59' : $weekTo;
-            $q = DB::table($table)->whereBetween($dateCol, [$from, $to]);
+            $q = db_live($table)->whereBetween($dateCol, [$from, $to]);
             if ($status) $q->where('status', $status);
             $byDay = $q->selectRaw($dayExpr($dateCol).' d, SUM('.$sumCol.') t')->groupBy('d')->pluck('t', 'd');
             $vals = [];
@@ -145,62 +132,23 @@ class DashboardController extends Controller
             return $vals;
         };
         $pipeWeek = $series7('proposals', 'created_at', 'total');
-        $billWeek = $series7('invoices', 'issue_date', 'total');
-        $expWeek = $series7('expenses', 'spent_on', 'amount', 'approved');
         $payWeek = array_column($week, 'value');
-        $profitWeek = array_map(fn ($p, $e) => round($p - $e, 2), $payWeek, $expWeek);
         // Tasks finished per day (last 7 days) for the weekly panel switch.
-        $doneByDay = DB::table('tasks')->whereIn('status', ['done', 'completed'])
+        $doneByDay = db_live('tasks')->whereIn('status', ['done', 'completed'])
             ->whereBetween('updated_at', [$weekFrom.' 00:00:00', $weekTo.' 23:59:59'])
             ->selectRaw($dayExpr('updated_at').' d, COUNT(*) c')->groupBy('d')->pluck('c', 'd');
         $doneWeek = [];
         for ($wd = 6; $wd >= 0; $wd--) {
             $doneWeek[] = (int) ($doneByDay[now()->subDays($wd)->toDateString()] ?? 0);
         }
-        $sparkPath = function (array $vals) {
-            $n = count($vals);
-            if ($n < 2) return ['line' => '', 'area' => ''];
-            $mx = max($vals);
-            $mn = min($vals);
-            if ($mx == 0 && $mn == 0) return ['line' => '', 'area' => ''];
-            $span = ($mx - $mn) > 0 ? ($mx - $mn) : 1;
-            $pts = [];
-            foreach (array_values($vals) as $i => $v) {
-                $pts[] = round($i * (120 / ($n - 1)), 1).','.round(33 - (($v - $mn) / $span) * 28, 1);
-            }
-            $line = 'M'.implode(' L', $pts);
-
-            return ['line' => $line, 'area' => $line.' L120,34 L0,34 Z'];
-        };
-        $sparks = [
-            'rev' => $sparkPath($payWeek),
-            'pipe' => $sparkPath($pipeWeek),
-            'bill' => $sparkPath($billWeek),
-            'profit' => $sparkPath($profitWeek),
-        ];
-
         $recentActivity = Activity::with('user')->orderByDesc('id')->limit(8)->get();
 
         // Forward look: company target vs this month, 3-month collection
         // average projected forward, and open pipeline coverage.
         $target = max(0, (float) setting('company.monthly_target', 0));
         $mtd = (float) ($months[5]['revenue'] ?? 0);
-        $avg3 = round(((float) ($months[2]['revenue'] ?? 0) + (float) ($months[3]['revenue'] ?? 0) + (float) ($months[4]['revenue'] ?? 0)) / 3, 2);
-        $forecast = [];
-        for ($m = 1; $m <= 3; $m++) {
-            $forecast[] = ['label' => now()->addMonths($m)->format('M'), 'value' => $avg3];
-        }
-        $forecastMax = max(1, $avg3, $mtd, $target);
-        $openPipe = (float) DB::table('proposals')->where('status', 'sent')->sum('total');
+        $openPipe = (float) db_live('proposals')->where('status', 'sent')->sum('total');
         $targetPct = $target > 0 ? min(100, round($mtd / $target * 100)) : 0;
-
-        // Low stock: tracked goods at or under their alert level.
-        $lowStock = \Modules\Products\Product::withSum(['stockEntries as stock_in' => fn ($x) => $x->where('type', 'in')], 'qty')
-            ->withSum(['stockEntries as stock_out' => fn ($x) => $x->where('type', 'out')], 'qty')
-            ->withSum(['stockEntries as stock_adj' => fn ($x) => $x->where('type', 'adjustment')], 'qty')
-            ->where('status', 'active')->whereNotNull('low_stock_at')->orderBy('name')->get()
-            ->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'unit' => $p->unit, 'onHand' => round((float) ($p->opening_stock ?? 0) + (float) ($p->stock_in ?? 0) - (float) ($p->stock_out ?? 0) + (float) ($p->stock_adj ?? 0), 2), 'at' => (float) $p->low_stock_at])
-            ->filter(fn ($s) => $s['onHand'] <= $s['at'])->values();
 
         // Deals closed (analytics overview): proposals won/lost this week vs
         // last week, month summary vs previous month, and win rate.
@@ -211,7 +159,7 @@ class DashboardController extends Controller
         $m1 = $ref->copy()->endOfMonth()->toDateString();
         $pm0 = $ref->copy()->subMonth()->startOfMonth()->toDateString();
         $pm1 = $ref->copy()->subMonth()->endOfMonth()->toDateString();
-        $proposalRows = DB::table('proposals')->select('status', 'total', 'updated_at')
+        $proposalRows = db_live('proposals')->select('status', 'total', 'updated_at')
             ->where('updated_at', '>=', min($pw0, $pm0).' 00:00:00')->get();
         $dealSum = function ($status, $from, $to = null) use ($proposalRows) {
             $c = 0; $t = 0.0;
@@ -242,24 +190,20 @@ class DashboardController extends Controller
             'rate' => ($wonM['c'] + $lostM['c']) > 0 ? round($wonM['c'] / ($wonM['c'] + $lostM['c']) * 100, 1) : null,
         ];
         // Pipeline created this week + inbound/outbound lead split this month.
-        $pipeW = DB::table('proposals')->whereDate('created_at', '>=', $w0)->selectRaw('COUNT(*) c, COALESCE(SUM(total),0) t')->first();
+        $pipeW = db_live('proposals')->whereDate('created_at', '>=', $w0)->selectRaw('COUNT(*) c, COALESCE(SUM(total),0) t')->first();
         $deals['pipeW'] = ['c' => (int) ($pipeW->c ?? 0), 't' => (float) ($pipeW->t ?? 0)];
         $inSources = ['website', 'google', 'indiamart', 'justdial', 'referral', 'walkin', 'instagram', 'facebook', 'whatsapp'];
-        $deals['inbound'] = (int) DB::table('leads')->whereDate('created_at', '>=', $m0)->whereDate('created_at', '<=', $m1)->whereIn('source', $inSources)->count();
-        $deals['outbound'] = (int) DB::table('leads')->whereDate('created_at', '>=', $m0)->whereDate('created_at', '<=', $m1)->where('source', 'coldcall')->count();
+        $deals['inbound'] = (int) db_live('leads')->whereDate('created_at', '>=', $m0)->whereDate('created_at', '<=', $m1)->whereIn('source', $inSources)->count();
+        $deals['outbound'] = (int) db_live('leads')->whereDate('created_at', '>=', $m0)->whereDate('created_at', '<=', $m1)->where('source', 'coldcall')->count();
         // Weekly performance: collections, new pipeline, tasks finished.
         $weekPay = (float) $payByDay->sum();
-        $weekPayC = (int) DB::table('payments')->where('paid_on', '>=', $w0)->count();
+        $weekPayC = (int) db_live('payments')->where('paid_on', '>=', $w0)->count();
         $weekDone = (int) $doneByDay->sum();
         $perf = ['pay' => $weekPay, 'payC' => $weekPayC, 'done' => $weekDone,
             'payShare' => $mtd > 0 ? round($weekPay / $mtd * 100, 1) : ($weekPay > 0 ? 100 : 0)];
-        // Spotlight: biggest open proposal + top open deals for the table.
-        $spot = DB::table('proposals')->leftJoin('clients', 'clients.id', '=', 'proposals.client_id')
-            ->where('proposals.status', 'sent')->orderByDesc('proposals.total')->limit(1)
-            ->first(['proposals.id', 'proposals.number', 'proposals.total', 'proposals.valid_until', 'proposals.updated_at', 'clients.name as client']);
-        $openDeals = (int) DB::table('proposals')->where('status', 'sent')->count();
+        $openDeals = (int) db_live('proposals')->where('status', 'sent')->count();
         // Open pipeline grouped by client (top 5 by value) for the dashboard panel.
-        $pipeClients = DB::table('proposals')->leftJoin('clients', 'clients.id', '=', 'proposals.client_id')
+        $pipeClients = db_live('proposals')->leftJoin('clients', 'clients.id', '=', 'proposals.client_id')
             ->where('proposals.status', 'sent')
             ->groupBy('clients.id', 'clients.name')
             ->selectRaw('clients.id as client_id, clients.name as client, COUNT(*) c, COALESCE(SUM(proposals.total),0) t, MIN(proposals.valid_until) as valid_until, MAX(proposals.number) as number, MAX(proposals.id) as id')
@@ -278,36 +222,14 @@ class DashboardController extends Controller
 
                 return $d;
             });
-        $dealRows = DB::table('proposals')->leftJoin('clients', 'clients.id', '=', 'proposals.client_id')
-            ->where('proposals.status', 'sent')->orderByDesc('proposals.total')->limit(5)
-            ->get(['proposals.id', 'proposals.number', 'proposals.total', 'proposals.valid_until', 'clients.name as client'])
-            ->map(function ($d) {
-                $d->initial = strtoupper(mb_substr($d->client ?? $d->number ?? '?', 0, 1));
-                $d->gap = null;
-                $d->gapTone = 'b-grey';
-                if ($d->valid_until) {
-                    $days = now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($d->valid_until)->startOfDay(), false);
-                    if ($days < 0) { $d->gap = 'Expired'; $d->gapTone = 'b-red'; }
-                    elseif ($days <= 7) { $d->gap = $days.'d left'; $d->gapTone = 'b-amber'; }
-                    else { $d->gap = 'On track'; $d->gapTone = 'b-green'; }
-                }
-                return $d;
-            });
-        if ($spot) {
-            $spot->initial = strtoupper(mb_substr($spot->client ?? $spot->number ?? '?', 0, 1));
-            $spotDate = $spot->valid_until ?? $spot->updated_at;
-            $spot->day = $spotDate ? \Carbon\Carbon::parse($spotDate)->format('d') : '—';
-            $spot->mon = $spotDate ? \Carbon\Carbon::parse($spotDate)->format('M') : '';
-        }
-
         // Monthly won/lost series for the deals area chart (last 6 months) +
         // precomputed SVG paths (viewBox 0 0 300 120), so the view stays dumb.
         // Two grouped queries, not one pair per month.
         $dealFrom = $ref->copy()->subMonths(5)->startOfMonth()->toDateTimeString();
         $dealTo = $ref->copy()->endOfMonth()->toDateTimeString();
-        $wonByMonth = DB::table('proposals')->where('status', 'accepted')->whereBetween('updated_at', [$dealFrom, $dealTo])
+        $wonByMonth = db_live('proposals')->where('status', 'accepted')->whereBetween('updated_at', [$dealFrom, $dealTo])
             ->selectRaw($monthExpr('updated_at').' m, SUM(total) t')->groupBy('m')->pluck('t', 'm');
-        $lostByMonth = DB::table('proposals')->where('status', 'declined')->whereBetween('updated_at', [$dealFrom, $dealTo])
+        $lostByMonth = db_live('proposals')->where('status', 'declined')->whereBetween('updated_at', [$dealFrom, $dealTo])
             ->selectRaw($monthExpr('updated_at').' m, SUM(total) t')->groupBy('m')->pluck('t', 'm');
         $dealMonths = [];
         for ($m = 5; $m >= 0; $m--) {
@@ -337,7 +259,7 @@ class DashboardController extends Controller
             'dxy' => $dxy,
         ];
 
-        return view('dashboard', compact('stats', 'recentInvoices', 'recentTasks', 'overdue', 'dueSoon', 'months', 'maxBar', 'billed', 'collected', 'outstanding', 'overdueTotal', 'collectionRate', 'pipeline', 'pipelineTotal', 'funnel', 'funnelTotal', 'focusTasks', 'calY', 'calM', 'calStart', 'calDays', 'dueMap', 'week', 'weekMax', 'sparks', 'payWeek', 'pipeWeek', 'billWeek', 'doneWeek', 'pipeClients', 'recentActivity', 'lowStock', 'target', 'mtd', 'targetPct', 'forecast', 'forecastMax', 'openPipe', 'deals', 'perf', 'spot', 'openDeals', 'dealRows', 'dealChart', 'ref', 'selMonth', 'monthOptions'));
+        return view('dashboard', compact('stats', 'recentInvoices', 'recentTasks', 'overdue', 'dueSoon', 'months', 'billed', 'collected', 'outstanding', 'overdueTotal', 'collectionRate', 'funnel', 'funnelTotal', 'calY', 'calM', 'calStart', 'calDays', 'dueMap', 'week', 'payWeek', 'pipeWeek', 'doneWeek', 'pipeClients', 'recentActivity', 'target', 'mtd', 'targetPct', 'openPipe', 'deals', 'perf', 'openDeals', 'dealChart', 'ref', 'selMonth', 'monthOptions'));
     }
     /**
      * Forward-looking cash position. Everything here is derived from records
@@ -378,7 +300,7 @@ class DashboardController extends Controller
         $overdueTotal = 0.0;
         $dueWeek = 0.0;
 
-        $rows = DB::table('invoices')
+        $rows = db_live('invoices')
             ->leftJoin('clients', 'clients.id', '=', 'invoices.client_id')
             ->whereNotIn('invoices.status', ['draft', 'paid', 'cancelled'])
             ->whereNotNull('invoices.due_date')
@@ -464,9 +386,9 @@ class DashboardController extends Controller
             : fn ($col) => "DATE_FORMAT({$col}, '%Y-%m')";
         $sixFrom = now()->subMonths(5)->startOfMonth()->toDateString();
         $sixTo = now()->endOfMonth()->toDateString();
-        $revByMonth = DB::table('payments')->whereBetween('paid_on', [$sixFrom, $sixTo])
+        $revByMonth = db_live('payments')->whereBetween('paid_on', [$sixFrom, $sixTo])
             ->selectRaw($monthExpr('paid_on').' m, SUM(amount) t')->groupBy('m')->pluck('t', 'm');
-        $expByMonth = DB::table('expenses')->where('status', 'approved')->whereBetween('spent_on', [$sixFrom, $sixTo])
+        $expByMonth = db_live('expenses')->where('status', 'approved')->whereBetween('spent_on', [$sixFrom, $sixTo])
             ->selectRaw($monthExpr('spent_on').' m, SUM(amount) t')->groupBy('m')->pluck('t', 'm');
         $months = [];
         for ($m = 5; $m >= 0; $m--) {
@@ -481,14 +403,14 @@ class DashboardController extends Controller
         $maxBar = max(1, collect($months)->flatMap(fn ($x) => [$x['revenue'], $x['expenses']])->max());
 
         // Money position.
-        $billed = (float) DB::table('invoices')->whereNotIn('status', ['cancelled'])->sum('total');
-        $collected = (float) DB::table('payments')->sum('amount');
+        $billed = (float) db_live('invoices')->whereNotIn('status', ['cancelled'])->sum('total');
+        $collected = (float) db_live('payments')->sum('amount');
         $outstanding = max(0, $billed - $collected);
-        $overdueTotal = (float) DB::table('invoices')->where('status', 'overdue')->selectRaw('SUM(total - paid_amount - COALESCE(writeoff_amount,0)) as t')->value('t');
+        $overdueTotal = (float) db_live('invoices')->where('status', 'overdue')->selectRaw('SUM(total - paid_amount - COALESCE(writeoff_amount,0)) as t')->value('t');
         $collectionRate = $billed > 0 ? round($collected / $billed * 100) : 100;
 
         // Invoice pipeline by status.
-        $pipeline = DB::table('invoices')->select('status', DB::raw('COUNT(*) c'), DB::raw('SUM(total) t'))->groupBy('status')->get();
+        $pipeline = db_live('invoices')->select('status', DB::raw('COUNT(*) c'), DB::raw('SUM(total) t'))->groupBy('status')->get();
         $pipelineTotal = max(1, $pipeline->sum('t'));
 
         // Forward look: company target vs this month, 3-month collection
@@ -496,7 +418,7 @@ class DashboardController extends Controller
         $target = max(0, (float) setting('company.monthly_target', 0));
         // MTD is a true partial month, so it gets its own narrow range query;
         // the 3-month average reuses the grouped series above.
-        $mtd = (float) DB::table('payments')
+        $mtd = (float) db_live('payments')
             ->whereBetween('paid_on', [now()->startOfMonth()->toDateString(), now()->toDateString()])
             ->sum('amount');
         $avg3 = 0;
@@ -509,11 +431,11 @@ class DashboardController extends Controller
             $forecast[] = ['label' => now()->addMonths($m)->format('M'), 'value' => $avg3];
         }
         $forecastMax = max(1, $avg3, $mtd, $target);
-        $openPipe = (float) DB::table('proposals')->where('status', 'sent')->sum('total');
+        $openPipe = (float) db_live('proposals')->where('status', 'sent')->sum('total');
         $targetPct = $target > 0 ? min(100, round($mtd / $target * 100)) : 0;
 
-        $recentInvoices = DB::table('invoices')->orderByDesc('id')->limit(5)->get();
-        $overdue = DB::table('invoices')->where('status', 'overdue')->orderBy('due_date')->limit(5)->get();
+        $recentInvoices = db_live('invoices')->orderByDesc('id')->limit(5)->get();
+        $overdue = db_live('invoices')->where('status', 'overdue')->orderBy('due_date')->limit(5)->get();
 
         return view('money', compact('months', 'maxBar', 'billed', 'collected', 'outstanding', 'overdueTotal', 'collectionRate', 'pipeline', 'pipelineTotal', 'target', 'mtd', 'targetPct', 'forecast', 'forecastMax', 'openPipe', 'recentInvoices', 'overdue'));
     }
@@ -524,7 +446,7 @@ class DashboardController extends Controller
             : fn ($col) => "DATE_FORMAT({$col}, '%Y-%m-%d')";
 
         // Today's focus: most urgent open tasks.
-        $focusTasks = DB::table('tasks')->leftJoin('projects', 'projects.id', '=', 'tasks.project_id')
+        $focusTasks = db_live('tasks')->leftJoin('projects', 'projects.id', '=', 'tasks.project_id')
             ->whereNotIn('tasks.status', ['done'])->orderByRaw('tasks.due_date IS NULL, tasks.due_date')->limit(5)
             ->get(['tasks.id', 'tasks.title', 'tasks.status', 'tasks.priority', 'tasks.due_date', 'projects.name as project']);
 
@@ -536,17 +458,17 @@ class DashboardController extends Controller
         $dueMap = [];
         $calFrom = sprintf('%04d-%02d-01', $calY, $calM);
         $calTo = date('Y-m-t', mktime(0, 0, 0, $calM, 1, $calY));
-        foreach (DB::table('tasks')->whereNotIn('status', ['done'])->whereNotNull('due_date')->whereBetween('due_date', [$calFrom, $calTo])->selectRaw('date(due_date) d, COUNT(*) c')->groupBy('d')->get() as $r) {
+        foreach (db_live('tasks')->whereNotIn('status', ['done'])->whereNotNull('due_date')->whereBetween('due_date', [$calFrom, $calTo])->selectRaw('date(due_date) d, COUNT(*) c')->groupBy('d')->get() as $r) {
             $dueMap[substr($r->d, 0, 10)]['tasks'] = $r->c;
         }
-        foreach (DB::table('invoices')->whereNotIn('status', ['paid', 'cancelled'])->whereNotNull('due_date')->whereBetween('due_date', [$calFrom, $calTo])->selectRaw('date(due_date) d, COUNT(*) c')->groupBy('d')->get() as $r) {
+        foreach (db_live('invoices')->whereNotIn('status', ['paid', 'cancelled'])->whereNotNull('due_date')->whereBetween('due_date', [$calFrom, $calTo])->selectRaw('date(due_date) d, COUNT(*) c')->groupBy('d')->get() as $r) {
             $dueMap[substr($r->d, 0, 10)]['invoices'] = $r->c;
         }
 
         // Week activity: collections per day, last 7 days (one query).
         $weekFrom = now()->subDays(6)->toDateString();
         $weekTo = now()->toDateString();
-        $payByDay = DB::table('payments')->whereBetween('paid_on', [$weekFrom, $weekTo])
+        $payByDay = db_live('payments')->whereBetween('paid_on', [$weekFrom, $weekTo])
             ->selectRaw($dayExpr('paid_on').' d, SUM(amount) t')->groupBy('d')->pluck('t', 'd');
         $week = [];
         for ($wd = 6; $wd >= 0; $wd--) {
@@ -558,8 +480,8 @@ class DashboardController extends Controller
         }
         $weekMax = max(1, collect($week)->max('value'));
 
-        $recentTasks = DB::table('tasks')->orderByDesc('id')->limit(8)->get();
-        $dueSoon = DB::table('tasks')->whereNotIn('status', ['done'])->whereNotNull('due_date')->where('due_date', '<=', now()->addDays(7)->toDateString())->orderBy('due_date')->limit(5)->get();
+        $recentTasks = db_live('tasks')->orderByDesc('id')->limit(8)->get();
+        $dueSoon = db_live('tasks')->whereNotIn('status', ['done'])->whereNotNull('due_date')->where('due_date', '<=', now()->addDays(7)->toDateString())->orderBy('due_date')->limit(5)->get();
 
         return view('work', compact('focusTasks', 'calY', 'calM', 'calStart', 'calDays', 'dueMap', 'week', 'weekMax', 'recentTasks', 'dueSoon'));
     }

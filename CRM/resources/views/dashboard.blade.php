@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title','Dashboard')
-@section('head')<link rel="stylesheet" href="{{ asset('assets/css/dc.css').'?v=12' }}">@endsection
+@section('head')<link rel="stylesheet" href="{{ asset('assets/css/dc.css').'?v=14' }}">@endsection
 @section('content')
 @php
   $hour = (int) date('H');
@@ -70,8 +70,8 @@
     <div class="dc-gl">
       <div class="dc-c2">
         <div class="dc-gc"><div class="dc-fb"><span class="dc-lb" style="font-size:13px">Collections</span><span class="dc-dd">{{ $stats['unpaid_invoices'] }} open</span></div>
-          @foreach([['Collected', $collected, '#1f9d6a', $funnelPct($collected).'%'], ['Overdue', $overdueTotal, '#d63a5c', $funnelPct($overdueTotal).'%'], ['Pending', max(0, $outstanding - (float) $overdueTotal), '#f0b429', $funnelPct(max(0, $outstanding - (float) $overdueTotal)).'%']] as $lr)<div class="dc-ls"><span class="dc-ic" style="background:{{ $lr[2] }}"></span>{{ $lr[0] }}<span class="dc-v">{{ number_format($lr[1], 0) }}</span><span class="dc-pc">{{ $lr[3] }}</span></div>@endforeach
-          <div class="dc-ls"><span class="dc-ic" style="background:#111"></span>Pipeline<span class="dc-v">{{ number_format($openPipe, 0) }}</span><span class="dc-pc">{{ $openDeals }}</span></div>
+          @foreach([['Collected', $collected, 'var(--dc-green)', $funnelPct($collected).'%'], ['Overdue', $overdueTotal, 'var(--dc-red)', $funnelPct($overdueTotal).'%'], ['Pending', max(0, $outstanding - (float) $overdueTotal), 'var(--dc-amber)', $funnelPct(max(0, $outstanding - (float) $overdueTotal)).'%']] as $lr)<div class="dc-ls"><span class="dc-ic" style="background:{{ $lr[2] }}"></span>{{ $lr[0] }}<span class="dc-v">{{ number_format($lr[1], 0) }}</span><span class="dc-pc">{{ $lr[3] }}</span></div>@endforeach
+          <div class="dc-ls"><span class="dc-ic" style="background:var(--dc-accent)"></span>Pipeline<span class="dc-v">{{ number_format($openPipe, 0) }}</span><span class="dc-pc">{{ $openDeals }}</span></div>
         </div>
         <div class="dc-gc"><div class="dc-fb"><span class="dc-lb" style="font-size:13px">Deals closed by month</span><span class="dc-dd">{{ money($wonMonthTotal) }} won</span></div>
           <div class="dc-bxg">
@@ -106,7 +106,7 @@
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;margin-top:14px"><span class="dc-lb" style="font-size:12px">Won this week vs last</span><span class="dc-rd">{{ $deals['wonChg'] > 0 ? '▲' : ($deals['wonChg'] < 0 ? '▼' : '●') }} {{ abs($deals['wonChg']) }}%</span></div>
-        <svg viewBox="0 0 300 120" width="100%" role="img" aria-label="Won deals trend"><defs><linearGradient id="dcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d63a5c" stop-opacity=".16"></stop><stop offset="1" stop-color="#d63a5c" stop-opacity="0"></stop></linearGradient></defs><path d="{{ $dealChart['wonArea'] }}" fill="url(#dcg)"></path><path d="{{ $dealChart['wonLine'] }}" fill="none" stroke="#d63a5c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>@if($maxWon > 0)<circle cx="{{ $dmaxX }}" cy="{{ $dmaxY }}" r="5" fill="#111" stroke="#fff" stroke-width="2"><title>{{ $dealChart['months'][$dmaxIdx]['label'] }}: {{ money($maxWon) }}</title></circle>@endif</svg>
+        <svg viewBox="0 0 300 120" width="100%" role="img" aria-label="Won deals trend"><defs><linearGradient id="dcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--dc-green)" stop-opacity=".16"></stop><stop offset="1" stop-color="var(--dc-green)" stop-opacity="0"></stop></linearGradient></defs><path d="{{ $dealChart['wonArea'] }}" fill="url(#dcg)"></path><path d="{{ $dealChart['wonLine'] }}" fill="none" stroke="var(--dc-green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>@if($maxWon > 0)<circle cx="{{ $dmaxX }}" cy="{{ $dmaxY }}" r="5" fill="var(--dc-ink)" stroke="#fff" stroke-width="2"><title>{{ $dealChart['months'][$dmaxIdx]['label'] }}: {{ money($maxWon) }}</title></circle>@endif</svg>
       </div>
       @endif
       @empty
@@ -125,19 +125,19 @@
     </section>
     <section class="dc-gc" style="flex:1 1 440px;padding:16px"><div class="dc-sh2"><h2>{{ $ref->format('F Y') }}</h2><a href="{{ route('tasks.index') }}">Tasks →</a></div>
       <div class="dc-cg"><div class="h">M</div><div class="h">T</div><div class="h">W</div><div class="h">T</div><div class="h">F</div><div class="h">S</div><div class="h">S</div>@for($b = 0; $b < $calBlanks; $b++)<div></div>@endfor @for($d = 1; $d <= $calDays; $d++)@php $dk = sprintf('%04d-%02d-%02d', $calY, $calM, $d); @endphp<div class="dc-cd{{ $dk === $todayKey ? ' td' : '' }}">{{ $d }}@if(!empty($dueMap[$dk]))<i></i>@endif</div>@endfor</div>
-      <small style="margin-top:12px;font-weight:700;letter-spacing:.08em">COLLECTIONS THIS WEEK</small><div style="display:flex;gap:6px">@foreach($week as $wd)<div style="flex:1;text-align:center"><div class="dc-wb" style="@if($wd['value'] > 0)background:var(--dc-accent);@endif"></div><small>{{ $wd['label'] }}</small></div>@endforeach</div>
+      <small style="margin-top:12px;font-weight:700;letter-spacing:.08em">COLLECTIONS THIS WEEK</small><div style="display:flex;gap:6px">@foreach($week as $wd)<div style="flex:1;text-align:center"><div class="dc-wb" style="@if($wd['value'] > 0)background:var(--dc-green);@endif"></div><small>{{ $wd['label'] }}</small></div>@endforeach</div>
     </section>
   </div>
 
   <div class="dc-g2" style="margin-top:16px">
     <section class="dc-gc" style="flex:1 1 440px;padding:16px"><div class="dc-sh2"><h2>Cashflow — last 6 months</h2><a href="{{ route('dashboard.cashflow') }}">13-week view →</a></div>
       @php $cfMax = max(1, collect($months)->flatMap(fn ($x) => [$x['revenue'], $x['expenses']])->max()); @endphp
-      <svg viewBox="0 0 420 110" width="100%" role="img" aria-label="Monthly money in and out"><g stroke="var(--dc-line2)" stroke-dasharray="2 4"><path d="M0 20H420M0 55H420"></path></g><g fill="var(--dc-ink)">@foreach($months as $i=>$cm)<rect x="{{ 14 + $i * 70 }}" y="{{ 84 - max(8, round($cm['revenue'] / $cfMax * 64)) }}" width="20" height="{{ max(8, round($cm['revenue'] / $cfMax * 64)) }}" rx="4"></rect>@endforeach</g><g fill="var(--dc-pale)">@foreach($months as $i=>$cm)<rect x="{{ 38 + $i * 70 }}" y="{{ 84 - max(8, round($cm['expenses'] / $cfMax * 64)) }}" width="20" height="{{ max(8, round($cm['expenses'] / $cfMax * 64)) }}" rx="4"></rect>@endforeach</g><g font-size="10" fill="var(--dc-muted)" text-anchor="middle">@foreach($months as $i=>$cm)<text x="{{ 36 + $i * 70 }}" y="104">{{ $cm['label'] }}</text>@endforeach</g></svg>
-      <small><b style="color:var(--dc-ink)">●</b> Money in {{ money(collect($months)->sum('revenue')) }} &nbsp; <b style="color:var(--dc-pale)">●</b> Money out {{ money(collect($months)->sum('expenses')) }}</small>
+      <svg viewBox="0 0 420 110" width="100%" role="img" aria-label="Monthly money in and out"><g stroke="var(--dc-line2)" stroke-dasharray="2 4"><path d="M0 20H420M0 55H420"></path></g><g fill="var(--dc-green)">@foreach($months as $i=>$cm)<rect x="{{ 14 + $i * 70 }}" y="{{ 84 - max(8, round($cm['revenue'] / $cfMax * 64)) }}" width="20" height="{{ max(8, round($cm['revenue'] / $cfMax * 64)) }}" rx="5"></rect>@endforeach</g><g fill="var(--dc-amber)">@foreach($months as $i=>$cm)<rect x="{{ 38 + $i * 70 }}" y="{{ 84 - max(8, round($cm['expenses'] / $cfMax * 64)) }}" width="20" height="{{ max(8, round($cm['expenses'] / $cfMax * 64)) }}" rx="5"></rect>@endforeach</g><g font-size="10" fill="var(--dc-muted)" text-anchor="middle">@foreach($months as $i=>$cm)<text x="{{ 36 + $i * 70 }}" y="104">{{ $cm['label'] }}</text>@endforeach</g></svg>
+      <small><b style="color:var(--dc-green)">●</b> Money in {{ money(collect($months)->sum('revenue')) }} &nbsp; <b style="color:var(--dc-amber)">●</b> Money out {{ money(collect($months)->sum('expenses')) }}</small>
     </section>
     <section class="dc-gc" style="flex:1 1 440px;padding:16px"><div class="dc-sh2"><h2>Money position</h2><a href="{{ route('invoices.index') }}">Invoices →</a></div>
       @php $ring = round($collectionRate / 100 * 301.6, 1); @endphp
-      <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><svg viewBox="0 0 120 120" width="116" role="img" aria-label="{{ $collectionRate }} percent collected"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--dc-line2)" stroke-width="12"></circle><circle cx="60" cy="60" r="48" fill="none" stroke="var(--dc-accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="{{ $ring }} 301.6" transform="rotate(-90 60 60)"></circle><text x="60" y="64" text-anchor="middle" font-size="22" font-weight="700" fill="var(--dc-ink)">{{ $collectionRate }}%</text><text x="60" y="80" text-anchor="middle" font-size="9" fill="var(--dc-muted)">collected</text></svg>
+      <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><svg viewBox="0 0 120 120" width="116" role="img" aria-label="{{ $collectionRate }} percent collected"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--dc-line2)" stroke-width="13.5"></circle><circle cx="60" cy="60" r="48" fill="none" stroke="var(--dc-accent)" stroke-width="13.5" stroke-linecap="round" stroke-dasharray="{{ $ring }} 301.6" transform="rotate(-90 60 60)"></circle><text x="60" y="64" text-anchor="middle" font-size="22" font-weight="700" fill="var(--dc-ink)">{{ $collectionRate }}%</text><text x="60" y="80" text-anchor="middle" font-size="9" fill="var(--dc-muted)">collected</text></svg>
       <div style="flex:1 1 180px;font-size:13px"><div style="display:flex;justify-content:space-between;padding:7px 0"><span>Billed</span><b>{{ money($billed) }}</b></div><div style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--dc-line)"><span>Collected</span><b>{{ money($collected) }}</b></div><div style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--dc-line)"><span>Outstanding</span><b style="color:var(--dc-accent)">{{ money($outstanding) }}</b></div></div></div>
     </section>
   </div>

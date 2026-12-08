@@ -137,7 +137,7 @@
       </div>
       <p class="fhint">The selected provider handles invoice nudges, scheduled report messages and the test send.</p>
 
-      <div class="wa-provider-panel" data-wa-provider="meta" @if($waSelected !== 'meta') hidden @endif>
+      <div  data-wa-provider="meta" @if($waSelected !== 'meta') hidden @endif>
         <div class="fsec">Meta Cloud API <span class="ix-state {{ $metaReady ? 'is-green' : 'is-grey' }}"><i></i>{{ $metaReady ? 'Credentials saved' : 'Not configured' }}</span></div>
         <label class="f" for="int-wa-phone">Phone number ID</label>
         <input class="in" id="int-wa-phone" name="WHATSAPP_PHONE_NUMBER_ID" value="{{ old('WHATSAPP_PHONE_NUMBER_ID', config('whatsapp.phone_number_id')) }}" autocomplete="off">
@@ -152,7 +152,7 @@
         <p class="fhint">Reminder template body order: client name, invoice number, balance, due date. Create it in WhatsApp Manager first.</p>
       </div>
 
-      <div class="wa-provider-panel" data-wa-provider="aisensy" @if($waSelected !== 'aisensy') hidden @endif>
+      <div  data-wa-provider="aisensy" @if($waSelected !== 'aisensy') hidden @endif>
         <div class="fsec">AiSensy <span class="ix-state {{ $aisensyKeySet ? 'is-green' : 'is-grey' }}"><i></i>{{ $aisensyKeySet ? 'Key saved' : 'No key' }}</span></div>
         <label class="f" for="int-aisensy-key">API key</label>
         <input class="in" id="int-aisensy-key" type="password" name="AISENSY_API_KEY" value="{{ $aisensyKeySet ? '••••••••' : '' }}" autocomplete="new-password" placeholder="AiSensy API campaign key">

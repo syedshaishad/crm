@@ -22,7 +22,7 @@ class ClientController extends Controller
 
     public function index(Request $r)
     {
-        $q = Client::withSum('invoices as billed', 'total')->withSum('invoices as collected', 'paid_amount')->withCount('projects')->orderByDesc('id');
+        $q = Client::withSum('invoices as billed', 'total')->withSum('invoices as collected', 'paid_amount')->withCount('projects')->withCount('documents')->orderByDesc('id');
         if ($r->filled('q')) {
             $s = '%'.$r->q.'%';
             $q->where(fn ($w) => $w->where('name', 'like', $s)->orWhere('company', 'like', $s)->orWhere('email', 'like', $s)->orWhere('phone', 'like', $s));
@@ -34,7 +34,7 @@ class ClientController extends Controller
             'total' => Client::count(),
             'active' => Client::where('status', 'active')->count(),
             'new_month' => Client::whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)->count(),
-            'outstanding' => max(0, (float) \DB::table('invoices')->whereNotIn('status', ['cancelled'])->sum('total') - (float) \DB::table('invoices')->whereNotIn('status', ['cancelled'])->sum('paid_amount')),
+            'outstanding' => max(0, (float) \db_live('invoices')->whereNotIn('status', ['cancelled'])->sum('total') - (float) \db_live('invoices')->whereNotIn('status', ['cancelled'])->sum('paid_amount')),
         ];
 
         return view('clients.index', ['clients' => $q->paginate(perPage())->withQueryString(), 'q' => $r->q, 'status' => $r->status, 'stats' => $stats]);

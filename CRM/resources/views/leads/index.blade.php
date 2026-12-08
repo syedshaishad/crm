@@ -147,7 +147,7 @@ $stageTones = ['new'=>'grey','contacted'=>'blue','qualified'=>'amber','proposal'
               $prevStage = $fi > 0 ? $stageOrder[$fi - 1] : null;
               $nextStage = $fi < count($stageOrder) - 1 ? $stageOrder[$fi + 1] : null;
             @endphp
-            <div class="kan-col ld-kan-col" data-stage="{{ $fs }}" style="--ld-stage:{{ $stageColors[$fs] }}">
+            <div class="kan-col" data-stage="{{ $fs }}" style="--ld-stage:{{ $stageColors[$fs] }}">
               <div class="kan-head">
                 <span class="dot" style="background:{{ $stageColors[$fs] }}"></span>
                 <b>{{ $stageLabels[$fs] }}</b>
@@ -159,7 +159,7 @@ $stageTones = ['new'=>'grey','contacted'=>'blue','qualified'=>'amber','proposal'
                     $closed = $isClosed($l);
                     $overdue = $l->follow_up_on && $l->follow_up_on->isPast() && ! $closed;
                   @endphp
-                  <div class="kan-card ld-kan-card" draggable="true" data-id="{{ $l->id }}">
+                  <div class="kan-card" draggable="true" data-id="{{ $l->id }}">
                     <b><a href="{{ route('leads.edit', $l) }}">{{ $l->company ?: $l->name }}</a></b>
                     @if($l->company)<div class="ld-kan-sub">{{ $l->name }}</div>@endif
                     @if($l->value > 0)<div class="ld-kan-value-row"><b>{{ money($l->value) }}</b></div>@endif
