@@ -145,6 +145,29 @@
       Object.keys(v.query || {}).forEach(function (k) { u.searchParams.set(k, v.query[k]); });
       location.href = u.href;
     }
+    function urlQuery() {
+      var q = {};
+      new URL(location.href).searchParams.forEach(function (v, k) {
+        if (v !== '' && k !== 'page') q[k] = v;
+      });
+      return q;
+    }
+    function sameQuery(a, b) {
+      var ak = Object.keys(a), bk = Object.keys(b);
+      if (ak.length !== bk.length) return false;
+      return ak.every(function (k) { return String(a[k]) === String(b[k]); });
+    }
+    // Apply the default view on a bare list URL — but never override filters
+    // the visitor already chose, and stop once the URL matches (no redirect loop).
+    function autoApply(views) {
+      var def = null;
+      (views || []).some(function (v) { if (v.is_default) { def = v; return true; } return false; });
+      if (!def) return;
+      var cur = urlQuery();
+      if (Object.keys(cur).length > 0) return;
+      if (sameQuery(cur, def.query || {})) return;
+      apply(def);
+    }
     function chip(v) {
       var wrap = document.createElement('span');
       wrap.className = 'sv-chip' + (v.is_default ? ' on' : '');
@@ -201,7 +224,11 @@
     }
     function load() {
       request(cfg.list + '?route=' + encodeURIComponent(cfg.route))
-        .then(function (d) { render(d.views || []); })
+        .then(function (d) {
+          var views = d.views || [];
+          render(views);
+          autoApply(views);
+        })
         .catch(function () { fail('Could not load saved views.'); });
     }
     var form2 = document.getElementById('view-form');
