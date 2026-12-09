@@ -93,7 +93,7 @@ class ProposalController extends Controller
             if ($reason = upload_reject_reason($r->file('cover'))) {
                 return redirect()->route('proposals.edit', $prop)->withErrors(['cover' => $reason]);
             }
-            $prop->update(['cover_path' => $r->file('cover')->store('proposal-covers', 'public')]);
+            $prop->update(['cover_path' => $r->file('cover')->store('proposal-covers', 'local')]);
         }
 
         return redirect()->route('proposals.show', $prop)->with('ok', 'Proposal created.');
@@ -196,9 +196,9 @@ class ProposalController extends Controller
                 return back()->withErrors(['cover' => $reason])->withInput();
             }
             if ($proposal->cover_path) {
-                Storage::disk('public')->delete($proposal->cover_path);
+                file_delete($proposal->cover_path);
             }
-            $proposal->update(['cover_path' => $r->file('cover')->store('proposal-covers', 'public')]);
+            $proposal->update(['cover_path' => $r->file('cover')->store('proposal-covers', 'local')]);
         }
 
         return redirect()->route('proposals.show', $proposal)->with('ok', 'Proposal updated.');
@@ -337,11 +337,13 @@ class ProposalController extends Controller
         if ($bin === false || strlen($bin) < 60 || strlen($bin) > 2000000 || substr($bin, 0, 8) !== "\x89PNG\r\n\x1a\n") {
             return back()->withErrors(['signature' => 'Invalid signature image. Please draw again.']);
         }
-        if ($proposal->signature_path) {
-            Storage::disk('public')->delete($proposal->signature_path);
-        }
         $path = 'signatures/prop_'.$proposal->id.'_'.time().'.png';
-        Storage::disk('public')->put($path, $bin);
+        if (Storage::disk('local')->put($path, $bin) !== true) {
+            return back()->withErrors(['signature' => 'Could not save the signature on this server. Please try again.']);
+        }
+        if ($proposal->signature_path) {
+            file_delete($proposal->signature_path);
+        }
         $proposal->update(['signature_path' => $path, 'signed_by' => $data['signed_by'], 'signed_at' => now(), 'status' => 'accepted']);
         notify_roles(['admin', 'manager'], new ProposalSigned($proposal));
 
@@ -571,4 +573,5 @@ class ProposalController extends Controller
         return redirect()->route('invoices.show', $inv)->with('ok', 'Proposal '.$proposal->number.' converted to invoice '.$inv->number.'.'.($schedules ? ' Recurring: '.implode(', ', $schedules).'.' : ''));
     }
 }
+
 

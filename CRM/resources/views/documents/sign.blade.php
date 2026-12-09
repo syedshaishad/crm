@@ -23,10 +23,10 @@
     @if($doc->signed_at)
       <div class="alert"><b>Signed by {{ $doc->signed_by }}</b><br>{{ $doc->signed_at->format('j M Y, H:i') }}</div>
       @if($doc->signature_path)
-      <div style="margin-top:14px"><span class="hint">Signature</span><br><img src="{{ asset('storage/'.$doc->signature_path) }}" alt="Signature of {{ $doc->signed_by }}" style="max-width:100%;max-height:120px;border:1px solid var(--dc-line);border-radius:10px;margin-top:6px"></div>
+      <div style="margin-top:14px"><span class="hint">Signature</span><br><img src="{{ file_url($doc->signature_path, $doc->sign_token) }}" alt="Signature of {{ $doc->signed_by }}" style="max-width:100%;max-height:120px;border:1px solid var(--dc-line);border-radius:10px;margin-top:6px"></div>
       @endif
     @else
-      <p><a class="btn sm sec" href="{{ url('storage/'.$doc->path) }}" target="_blank" rel="noopener">View document ↗</a></p>
+      <p><a class="btn sm sec" href="{{ file_url($doc->path, $doc->sign_token) }}" target="_blank" rel="noopener">View document ↗</a></p>
       @if($errors->any())<div class="err">{{ $errors->first() }}</div>@endif
       @if(session('ok'))<div class="alert">{{ session('ok') }}</div>@endif
       <form method="POST" action="{{ route('documents.sign.store', $doc->sign_token) }}">@csrf
@@ -88,3 +88,4 @@
 </script>
 </body>
 </html>
+

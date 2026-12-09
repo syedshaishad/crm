@@ -29,7 +29,7 @@
 <label class="f">Vendor</label><input class="in" name="vendor" value="{{ old('vendor',$expense->vendor) }}" placeholder="Who was paid?">
 <label class="f">Vendor bill no / reference</label><input class="in" name="reference" value="{{ old('reference',$expense->reference) }}" placeholder="Bill no, UTR…">
 <label class="f">Receipt</label>
-@if($expense->receipt_path)<div class="fhint" style="margin-bottom:6px"><a href="{{ asset('storage/'.$expense->receipt_path) }}" target="_blank">View current receipt →</a> (uploading replaces it)</div>@endif
+@if($expense->receipt_path)<div class="fhint" style="margin-bottom:6px"><a href="{{ file_url($expense->receipt_path) }}" target="_blank">View current receipt →</a> (uploading replaces it)</div>@endif
 <input class="in" type="file" name="receipt" accept="image/*,.pdf">
 <label class="f">Notes</label><textarea class="in" name="notes" rows="2">{{ old('notes',$expense->notes) }}</textarea>
 </div></details>
@@ -44,3 +44,4 @@
 <div class="form-actions"><button class="btn" type="submit">{{ $expense->exists ? 'Save changes' : 'Add expense' }}</button><a class="btn sec" href="{{ route('expenses.index') }}">Cancel</a></div>
 </form></div>
 @endsection
+

@@ -5,7 +5,6 @@ namespace Modules\Expenses\Http;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Modules\Core\Numbering\NextNumber;
 use Modules\Expenses\Expense;
 use Modules\Expenses\RecurringExpenseProfile;
@@ -77,7 +76,7 @@ class ExpenseController extends Controller
             if ($reason = upload_reject_reason($r->file('receipt'))) {
                 return back()->withErrors(['receipt' => $reason])->withInput();
             }
-            $data['receipt_path'] = $r->file('receipt')->store('receipts', 'public');
+            $data['receipt_path'] = $r->file('receipt')->store('receipts', 'local');
         }
         unset($data['receipt']);
         $prefix = $s->get('expense.prefix', 'EXP-');
@@ -125,9 +124,9 @@ class ExpenseController extends Controller
                 return back()->withErrors(['receipt' => $reason])->withInput();
             }
             if ($expense->receipt_path) {
-                Storage::disk('public')->delete($expense->receipt_path);
+                file_delete($expense->receipt_path);
             }
-            $data['receipt_path'] = $r->file('receipt')->store('receipts', 'public');
+            $data['receipt_path'] = $r->file('receipt')->store('receipts', 'local');
         }
         unset($data['receipt']);
         $expense->update($data);
@@ -228,4 +227,5 @@ class ExpenseController extends Controller
         return back()->with('ok', 'Recurring schedule deleted.');
     }
 }
+
 

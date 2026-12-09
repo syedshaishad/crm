@@ -38,11 +38,11 @@
 </div>
 
 @if($expense->receipt_path)
-<div class="card"><div class="card-head"><h2>Receipt</h2><a class="btn sm sec noprint" href="{{ asset('storage/'.$expense->receipt_path) }}" target="_blank">Open full</a></div>
+<div class="card"><div class="card-head"><h2>Receipt</h2><a class="btn sm sec noprint" href="{{ file_url($expense->receipt_path) }}" target="_blank">Open full</a></div>
   @if(in_array($ext, ['jpg','jpeg','png','webp','gif']))
-  <a href="{{ asset('storage/'.$expense->receipt_path) }}" target="_blank"><img src="{{ asset('storage/'.$expense->receipt_path) }}" alt="receipt" style="max-width:100%;max-height:520px;border-radius:14px;border:1px solid var(--line)"></a>
+  <a href="{{ file_url($expense->receipt_path) }}" target="_blank"><img src="{{ file_url($expense->receipt_path) }}" alt="receipt" style="max-width:100%;max-height:520px;border-radius:14px;border:1px solid var(--line)"></a>
   @else
-  <p><a class="btn sec sm" href="{{ asset('storage/'.$expense->receipt_path) }}" target="_blank">Open receipt ({{ strtoupper($ext) }})</a></p>
+  <p><a class="btn sec sm" href="{{ file_url($expense->receipt_path) }}" target="_blank">Open receipt ({{ strtoupper($ext) }})</a></p>
   @endif
 </div>
 @endif
@@ -60,3 +60,4 @@
   </div>
 </div>
 @endsection
+

@@ -42,7 +42,7 @@
 <label class="f">Notes</label><textarea class="in" name="notes" rows="2">{{ old('notes',$proposal->notes) }}</textarea>
 <label class="f">Scope of work <span class="hint">(what you will do)</span></label><textarea class="in" name="scope" rows="4" placeholder="One deliverable per line…">{{ old('scope',$proposal->scope) }}</textarea>@include('proposals.snippet-attach',['field'=>'scope','kind'=>'scope','label'=>'Scope'])
 <label class="f">Expected results <span class="hint">(what the client gets)</span></label><textarea class="in" name="results" rows="3" placeholder="Measurable outcomes…">{{ old('results',$proposal->results) }}</textarea>@include('proposals.snippet-attach',['field'=>'results','kind'=>'results','label'=>'Results'])
-<label class="f">Cover art <span class="hint">(pitch title slide)</span></label>@if($proposal->cover_path)<img src="{{ asset('storage/'.$proposal->cover_path) }}" alt="cover" style="max-height:90px;border-radius:10px;margin-bottom:8px">@endif<input class="in" type="file" name="cover" accept="image/*">
+<label class="f">Cover art <span class="hint">(pitch title slide)</span></label>@if($proposal->cover_path)<img src="{{ file_url($proposal->cover_path) }}" alt="cover" style="max-height:90px;border-radius:10px;margin-bottom:8px">@endif<input class="in" type="file" name="cover" accept="image/*">
 <label class="f">Terms</label><textarea class="in" name="terms" rows="3">{{ old('terms',$proposal->terms) }}</textarea>@include('proposals.snippet-attach',['field'=>'terms','kind'=>'terms','label'=>'Terms'])
 <div class="fsec">Services ({{ money($proposal->total) }} total so far) — edit, remove, or add below</div>
 @include('products.picker')
@@ -67,3 +67,4 @@
 <div class="form-actions"><button class="btn" type="submit">Save changes</button><a class="btn sec" href="{{ route('proposals.show',$proposal) }}">Cancel</a></div>
 </form></div>
 @endsection
+

@@ -7,7 +7,6 @@ use App\Notifications\TaskAssigned;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Clients\Client;
 use Modules\Projects\Project;
@@ -292,7 +291,7 @@ class TaskController extends Controller
             if ($reason = upload_reject_reason($f)) {
                 return back()->withErrors(['file' => $reason])->withInput();
             }
-            $c->file_path = $f->store('task_attachments', 'public');
+            $c->file_path = $f->store('task_attachments', 'local');
             $c->file_name = $f->getClientOriginalName();
             $c->file_size = $f->getSize();
         }
@@ -308,7 +307,7 @@ class TaskController extends Controller
             abort(403, 'Only the author or a manager can delete this.');
         }
         if ($comment->file_path) {
-            Storage::disk('public')->delete($comment->file_path);
+            file_delete($comment->file_path);
         }
         $comment->delete();
 
@@ -507,3 +506,4 @@ class TaskController extends Controller
         }
     }
 }
+

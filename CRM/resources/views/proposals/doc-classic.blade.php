@@ -30,8 +30,9 @@
   @if($proposal->terms)<div class="bill-box" style="margin-top:14px"><div class="cap">Terms</div><div class="sub" style="white-space:pre-line">{{ $proposal->terms }}</div></div>@endif
   <div class="bill-grid">
     <div class="bill-box"><div class="cap">Accepted by (client signature)</div>
-      @if($proposal->signature_path)<img src="{{ asset('storage/'.$proposal->signature_path) }}" alt="client signature" style="max-height:90px;max-width:230px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px"><div class="sub" style="margin-top:6px"><b>{{ $proposal->signed_by }}</b> · {{ $proposal->signed_at ? d($proposal->signed_at, 'j M Y, h:i A') : '' }}</div>
+      @if($proposal->signature_path)<img src="{{ file_url($proposal->signature_path, $proposal->sign_token) }}" alt="client signature" style="max-height:90px;max-width:230px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px"><div class="sub" style="margin-top:6px"><b>{{ $proposal->signed_by }}</b> · {{ $proposal->signed_at ? d($proposal->signed_at, 'j M Y, h:i A') : '' }}</div>
       @elseif(!empty($proposal->accept_mode))<div class="sub">Accepted offline via <b>{{ ucfirst(str_replace('_',' ',$proposal->accept_mode)) }}</b>@if($proposal->accept_note) — {{ $proposal->accept_note }}@endif</div>
       @else <div class="sub">{{ $st==='expired' ? 'This proposal expired unsigned.' : ($st==='declined' ? 'Declined by the client.' : 'Awaiting client signature…') }}@if($st==='declined' && !empty($proposal->close_reason)) Reason: {{ $proposal->close_reason }}@endif</div>@endif</div>
     <div class="bill-box" style="text-align:right"><div class="cap">For {{ $brand['company_name'] ?? '' }}</div><div style="height:52px;display:flex;align-items:flex-end;justify-content:flex-end">@if(setting('invoice.signature_path'))<img src="{{ asset('storage/'.setting('invoice.signature_path')) }}" alt="signature" style="max-height:52px;max-width:180px;object-fit:contain">@endif</div><div class="sub">Authorised Signatory</div></div>
   </div>
+

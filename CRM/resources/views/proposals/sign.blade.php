@@ -46,7 +46,7 @@
 
   @if($st==='accepted')
     <div class="card" style="text-align:center"><h3>Signed ✓</h3>
-      @if($proposal->signature_path)<img src="{{ asset('storage/'.$proposal->signature_path) }}" alt="signature" style="max-height:120px;max-width:300px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px">@endif
+      @if($proposal->signature_path)<img src="{{ file_url($proposal->signature_path, $proposal->sign_token) }}" alt="signature" style="max-height:120px;max-width:300px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px">@endif
       <p class="hint">Signed by <b>{{ $proposal->signed_by }}</b>@if($proposal->signed_at) on {{ d($proposal->signed_at, 'j M Y, h:i A') }}@endif. This proposal is now closed — thank you.</p></div>
   @elseif($st==='declined')
     <div class="card" style="text-align:center"><h3>Declined</h3><p class="hint">This proposal was declined and is now closed.</p></div>
@@ -176,3 +176,4 @@
 <script>(function(){try{var s=localStorage.getItem('theme');if(s==='dark'||s==='light')document.documentElement.setAttribute('data-theme',s);}catch(e){}})();</script>
 </body>
 </html>
+

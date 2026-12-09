@@ -107,7 +107,7 @@
           <td class="ix-c-actions">
             <div class="ix-actions">
               <a class="ix-act" href="{{ route('expenses.show', $e) }}" title="View expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a>
-              @if($e->receipt_path)<a class="ix-act" href="{{ asset('storage/'.$e->receipt_path) }}" target="_blank" rel="noopener" title="View receipt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6.5"/><path d="m21 3-9 9M15 3h6v6"/></svg></a>@endif
+              @if($e->receipt_path)<a class="ix-act" href="{{ file_url($e->receipt_path) }}" target="_blank" rel="noopener" title="View receipt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6.5"/><path d="m21 3-9 9M15 3h6v6"/></svg></a>@endif
               @if($st === 'pending' && $canApprove)
                 <form method="POST" action="{{ route('expenses.approve', $e) }}" data-confirm="Approve {{ money($e->amount) }} for {{ $e->title }}?">@csrf<button class="ix-act" title="Approve expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg></button></form>
               @endif
@@ -125,3 +125,4 @@
   {{ $expenses->links() }}
 </div>
 @endsection
+

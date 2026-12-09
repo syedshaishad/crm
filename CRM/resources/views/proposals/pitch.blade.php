@@ -43,7 +43,7 @@
 
 <div class="slide on"><div class="slide-inner">
   @if(!empty($brand['logo_path']) || !empty($brand['logo_dark_path']))@include('brand.logo', ['style' => 'max-height:64px;margin-bottom:14px'])@endif
-  @if($proposal->cover_path)<img src="{{ asset('storage/'.$proposal->cover_path) }}" alt="cover" style="max-width:100%;max-height:38vh;border-radius:18px;margin-bottom:14px;object-fit:cover">@endif
+  @if($proposal->cover_path)<img src="{{ file_url($proposal->cover_path) }}" alt="cover" style="max-width:100%;max-height:38vh;border-radius:18px;margin-bottom:14px;object-fit:cover">@endif
   <div class="lede">Proposal for {{ $clientName }}</div>
   <h1>{{ $proposal->number }}</h1>
   <div class="big-total">{{ money($proposal->total) }}</div>
@@ -121,3 +121,4 @@ go(0);
 <script>(function(){try{var s=localStorage.getItem('theme');if(s==='dark'||s==='light')document.documentElement.setAttribute('data-theme',s);}catch(e){}})();</script>
 </body>
 </html>
+

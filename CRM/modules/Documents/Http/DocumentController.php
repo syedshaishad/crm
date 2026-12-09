@@ -73,7 +73,6 @@ class DocumentController extends Controller
 
         return ($r->ajax() ? view('documents.explorer') : view('documents.index'))->with([
             'docs' => $docs, 'tree' => $tree, 'general' => $general,
-            'docs' => $docs, 'tree' => $tree, 'general' => $general,
             'client_id' => $r->input('client_id', ''), 'project_id' => $r->input('project_id', ''), 'q' => $r->input('q', ''),
             'clients' => $clients, 'allProjects' => $allProjects,
             'projCounts' => $projCounts, 'clientTotals' => $clientTotals, 'generalCount' => $generalCount,
@@ -92,7 +91,7 @@ class DocumentController extends Controller
         }
         [$type, $id] = $this->filing($r->input('filed_under'), $r->input('project_id'));
         Document::create([
-            'name' => $f->getClientOriginalName(), 'path' => $f->store('documents', 'public'),
+            'name' => $f->getClientOriginalName(), 'path' => $f->store('documents', 'local'),
             'mime' => $f->getMimeType(), 'size' => $f->getSize(), 'uploaded_by' => auth()->id(),
             'linkable_type' => $type, 'linkable_id' => $id,
         ]);
@@ -141,8 +140,9 @@ class DocumentController extends Controller
     public function download(Document $document)
     {
         $safeName = str_replace(["\r", "\n", '"', '\\'], '_', (string) $document->name);
+        $disk = Storage::disk('local')->exists($document->path) ? 'local' : 'public';
 
-        return Storage::disk('public')->download($document->path, $safeName);
+        return Storage::disk($disk)->download($document->path, $safeName);
     }
 
     public function destroy(Document $document)
@@ -189,8 +189,11 @@ class DocumentController extends Controller
         // Never claim the document is signed if the image could not be written.
         // Storage::put() creates parent folders on local disks and works with
         // remote disks too, so no path()/mkdir() here.
-        if (Storage::disk('public')->put($path, $binary) !== true) {
+        if (Storage::disk('local')->put($path, $binary) !== true) {
             return back()->withErrors(['signature' => 'Could not save the signature on this server. Please try again.']);
+        }
+        if ($doc->signature_path) {
+            file_delete($doc->signature_path);
         }
         $doc->update([
             'signed_by' => $data['signed_by'],

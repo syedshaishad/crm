@@ -284,6 +284,40 @@ if (! function_exists('db_live')) {
     }
 }
 
+if (! function_exists('file_url')) {
+    // Uploaded files that are private (documents, receipts, signatures, covers,
+    // attachments) live on the local disk outside the web root and are served
+    // by the guarded files.show route. Legacy uploads still on the public disk
+    // keep their direct URL so old records never break.
+    function file_url(?string $path, ?string $token = null): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+        try {
+            if (Illuminate\Support\Facades\Storage::disk('local')->exists($path)) {
+                return route('files.show', array_filter(['path' => $path, 'token' => $token]));
+            }
+        } catch (Throwable $e) {
+            // Fall through to the legacy public URL.
+        }
+
+        return asset('storage/'.$path);
+    }
+}
+
+if (! function_exists('file_delete')) {
+    // Remove an upload from both disks: current private files and legacy public ones.
+    function file_delete(?string $path): void
+    {
+        if ($path === null || $path === '') {
+            return;
+        }
+        Illuminate\Support\Facades\Storage::disk('local')->delete($path);
+        Illuminate\Support\Facades\Storage::disk('public')->delete($path);
+    }
+}
+
 if (! function_exists('client_outstanding')) {
     // Unpaid across non-cancelled invoices, net of unlinked advance payments.
     function client_outstanding(int $clientId): float

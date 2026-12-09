@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use Illuminate\Support\Facades\Storage;
 use Modules\Amc\AmcContract;
 use Modules\Cheques\PdcCheque;
 use Modules\Challans\DeliveryChallan;
@@ -113,18 +112,18 @@ class TrashController extends Controller
                 $m->items()->withTrashed()->forceDelete();
             }
             if ($m instanceof Document && $m->path) {
-                Storage::disk('public')->delete($m->path);
+                file_delete($m->path);
             }
             if ($m instanceof Expense && $m->receipt_path) {
-                Storage::disk('public')->delete($m->receipt_path);
+                file_delete($m->receipt_path);
             }
             if ($m instanceof Proposal && $m->signature_path) {
-                Storage::disk('public')->delete($m->signature_path);
+                file_delete($m->signature_path);
             }
             if ($m instanceof Client) {
                 foreach ($m->proposals()->withTrashed()->get() as $proposal) {
                     $proposal->items()->withTrashed()->forceDelete();
-                    if ($proposal->signature_path) Storage::disk('public')->delete($proposal->signature_path);
+                    if ($proposal->signature_path) file_delete($proposal->signature_path);
                     $proposal->forceDelete();
                 }
                 foreach ($m->projects()->withTrashed()->get() as $project) {
@@ -142,3 +141,4 @@ class TrashController extends Controller
         return back()->with('ok', $label.' permanently deleted.');
     }
 }
+

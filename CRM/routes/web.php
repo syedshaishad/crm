@@ -11,6 +11,7 @@ use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\TrashController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Modules\Clients\Http\ClientController;
@@ -442,6 +443,27 @@ Route::get('storage/{path}', function (string $path) {
 
     return Storage::disk('public')->response($path);
 })->where('path', '.*')->name('storage.fallback');
+
+// Private uploads (documents, receipts, signatures, covers, attachments) are
+// stored outside the web root. Staff sessions may open any; a public token page
+// may only open a file that belongs to the record its token identifies.
+Route::get('files/{path}', function (Request $r, string $path) {
+    if (! Storage::disk('local')->exists($path)) {
+        abort(404);
+    }
+    if (! auth()->check()) {
+        $token = (string) $r->query('token', '');
+        $owns = $token !== '' && (
+            \Modules\Documents\Document::where('sign_token', $token)
+                ->where(fn ($q) => $q->where('path', $path)->orWhere('signature_path', $path))->exists()
+            || \Modules\Proposals\Proposal::where('sign_token', $token)
+                ->where(fn ($q) => $q->where('signature_path', $path)->orWhere('cover_path', $path))->exists()
+        );
+        abort_unless($owns, 403);
+    }
+
+    return Storage::disk('local')->response($path);
+})->where('path', '.*')->name('files.show');
 
 require __DIR__.'/auth.php';
 require __DIR__.'/portal.php';
