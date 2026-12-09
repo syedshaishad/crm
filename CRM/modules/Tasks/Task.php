@@ -53,6 +53,15 @@ class Task extends Model
     /** Incomplete dependencies blocking this task. */
     public function openBlockers()
     {
+        // When the page eager-loads blockers.blocker (project detail, task view),
+        // resolve in memory instead of one query per task.
+        if ($this->relationLoaded('blockers') && $this->blockers->every(fn ($d) => $d->relationLoaded('blocker'))) {
+            return $this->blockers
+                ->map(fn ($d) => $d->blocker)
+                ->filter(fn ($t) => $t !== null && $t->status !== 'done')
+                ->values();
+        }
+
         return Task::whereIn('id', $this->blockers()->pluck('depends_on_task_id'))->whereNotIn('status', ['done'])->get();
     }
 
@@ -89,6 +98,10 @@ class Task extends Model
 
     public function minutesWorked(): int
     {
+        if ($this->relationLoaded('times')) {
+            return (int) $this->times->sum('minutes');
+        }
+
         return (int) $this->times()->sum('minutes');
     }
 

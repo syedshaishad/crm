@@ -47,19 +47,30 @@ The wizard writes `.env`, runs migrations, seeds the admin, links `storage/app/p
 and writes `storage/framework/installed.lock`, then locks itself. Nothing else
 needs to run on the command line.
 
-## 5. Cron (overdue invoices + scheduler)
+## 5. Cron (scheduler)
 CloudPanel → Site → Cron Jobs → "Add cron job", every minute:
 
     php /var/www/crm.example.com/artisan schedule:run >> /dev/null 2>&1
 
-Laravel schedules the daily `invoices:mark-overdue` job itself.
+Laravel runs all of these itself (times are `APP_TIMEZONE`, default Asia/Kolkata):
+
+| When | Command | What it does |
+| --- | --- | --- |
+| 02:00 | `backups:run` | Nightly database/file backup |
+| 07:00 | `reports:send-scheduled` | Emails scheduled report digests |
+| 07:15 | `renewals:sync --draft-days=45` | Syncs renewals and drafts those due in 45 days |
+| 07:30 | `invoices:generate-recurring` | Issues recurring invoices |
+| 07:35 | `expenses:generate-recurring` | Records recurring expenses |
+| 08:00 | `reminders:send` | Sends payment/task reminders |
+| 00:00 | `invoices:mark-overdue` | Flags unpaid invoices past their due date |
+| 00:00 | `proposals:mark-expired` | Expires proposals past their validity |
 
 ## 6. Post-install
 - White-label: Settings → Branding (name, logo, colors, invoice prefix/footer).
 - Backups: CloudPanel → Site → Backups (file + DB snapshots). Also enable
   Settings → Updates in-app for versioned update packages.
-- Optional perf: `php artisan config:route:cache` after install. Re-run
-  `php artisan optimize:clear` before/after any update.
+- Optional perf: `php artisan optimize` after install (config, routes, views and
+  events). Re-run `php artisan optimize:clear` before/after any update.
 
 ## Packaging notes (rebuild from source)
 From the project root:

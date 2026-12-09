@@ -37,10 +37,23 @@ delivery; business data never leaves the buyer's server.
    endpoint refuses all events, so no gateway payment can be recorded without
    a verified signature.
 
-## 3. Cron (overdue invoices + scheduler)
-Set one cron entry so `invoices:mark-overdue` runs daily (cPanel → Cron Jobs):
+## 3. Cron (scheduler)
+Set one cron entry (cPanel → Cron Jobs), running every minute:
 `php /home/USER/crm-app/artisan schedule:run >> /dev/null 2>&1`
-(Run every minute; Laravel schedules the daily job itself.)
+
+Laravel runs every scheduled job itself (times are `APP_TIMEZONE`, default
+Asia/Kolkata):
+
+| When | Command | What it does |
+| --- | --- | --- |
+| 02:00 | `backups:run` | Nightly database/file backup |
+| 07:00 | `reports:send-scheduled` | Emails scheduled report digests |
+| 07:15 | `renewals:sync --draft-days=45` | Syncs renewals and drafts those due in 45 days |
+| 07:30 | `invoices:generate-recurring` | Issues recurring invoices |
+| 07:35 | `expenses:generate-recurring` | Records recurring expenses |
+| 08:00 | `reminders:send` | Sends payment/task reminders |
+| 00:00 | `invoices:mark-overdue` | Flags unpaid invoices past their due date |
+| 00:00 | `proposals:mark-expired` | Expires proposals past their validity |
 
 ## 4. White-label per customer
 Settings → Branding: company name, logo, favicon, brand colors, address, GSTIN,

@@ -5,7 +5,7 @@
   $stColor = $project->status === 'completed' ? 'b-green' : ($project->status === 'in_progress' ? 'b-blue' : ($project->status === 'on_hold' ? 'b-amber' : 'b-grey'));
   $doneCount = $project->tasks->where('status','done')->count();
   $taskCount = $project->tasks->count();
-  $pcost = (float) $project->expenses()->where('status','approved')->sum('amount');
+  $pcost = (float) $project->expenses->where('status','approved')->sum('amount');
   $puse = $project->budget > 0 ? min(100, round($pcost / $project->budget * 100)) : 0;
   $pbilled = $project->billedTotal();
   $pprofit = round($pbilled - $pcost, 2);
@@ -16,6 +16,7 @@
   $trueProfit = round($pbilled - $trueCost, 2);
   $estH = \Modules\Tasks\TaskTime::fmt((int)($estMin ?? 0));
   $workedH = \Modules\Tasks\TaskTime::fmt((int)($workedMin ?? 0));
+  $csat = $project->csat();
 @endphp
 <div class="inv-hero noprint">
   <div><h1 class="inv-num">{{ $project->name }}</h1>
@@ -24,7 +25,7 @@
       <span class="chip">Client: <a href="{{ route('clients.show',$project->client) }}">{{ $project->client->company ?? $project->client->name ?? '—' }}</a></span>
       @if($project->start_date || $project->due_date)<span class="chip">{{ d($project->start_date, 'j M Y') }} → {{ d($project->due_date, 'j M Y') }}</span>@endif
       <span class="chip">{{ $doneCount }}/{{ $taskCount }} tasks done</span>
-      @if(!is_null($project->csat()))<span class="chip">★ {{ $project->csat() }}/5 client rating</span>@endif
+      @if(!is_null($csat))<span class="chip">★ {{ $csat }}/5 client rating</span>@endif
     </div></div>
   <div class="btnrow">
     <a class="btn sec sm" href="{{ route('projects.edit',$project) }}">Edit</a>
@@ -67,8 +68,8 @@ $crit = $project->criticalPath();
 @endphp
 @if($gTasks->isNotEmpty())
 <div class="card"><div class="card-head"><h3>Schedule</h3><span class="hint">{{ d($gMin, 'j M Y') }} → {{ d($gMax, 'j M Y') }}@if($crit) · critical: {{ count($crit) }} linked</span>@endif</div>
-@foreach($gTasks as $t)@php $bar = $t->bar($gMin, $gMax); @endphp
-<div style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><div style="flex:0 0 220px;min-width:0"><b style="font-size:13px">{{ \Str::limit($t->title,32) }}</b>@if($t->isBlocked()) <span class="badge b-red">blocked</span>@endif @if(in_array($t->id, $crit))<span class="chip">critical</span>@endif @if($t->baseline_due && $t->due_date && $t->due_date->gt($t->baseline_due))<span class="hint">+{{ $t->due_date->diffInDays($t->baseline_due) }}d late</span>@endif</div><div style="flex:1;background:var(--surface-2);border-radius:6px;height:18px;position:relative"><div title="{{ d($t->start_date ?? $t->due_date) }} → {{ d($t->due_date, 'j M Y') }}" style="position:absolute;left:{{ $bar['off'] }}%;width:{{ $bar['len'] }}%;top:0;bottom:0;border-radius:6px;background:{{ $t->status==='done' ? '#30d158' : ($t->isBlocked() ? '#ff453a' : '#0a84ff') }}"></div></div><div style="flex:0 0 90px;text-align:right"><span class="hint">{{ d($t->due_date, 'j M Y') }}</span></div></div>
+@foreach($gTasks as $t)@php $bar = $t->bar($gMin, $gMax); $isBlocked = $t->isBlocked(); @endphp
+<div style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><div style="flex:0 0 220px;min-width:0"><b style="font-size:13px">{{ \Str::limit($t->title,32) }}</b>@if($isBlocked) <span class="badge b-red">blocked</span>@endif @if(in_array($t->id, $crit))<span class="chip">critical</span>@endif @if($t->baseline_due && $t->due_date && $t->due_date->gt($t->baseline_due))<span class="hint">+{{ $t->due_date->diffInDays($t->baseline_due) }}d late</span>@endif</div><div style="flex:1;background:var(--surface-2);border-radius:6px;height:18px;position:relative"><div title="{{ d($t->start_date ?? $t->due_date) }} → {{ d($t->due_date, 'j M Y') }}" style="position:absolute;left:{{ $bar['off'] }}%;width:{{ $bar['len'] }}%;top:0;bottom:0;border-radius:6px;background:{{ $t->status==='done' ? '#30d158' : ($isBlocked ? '#ff453a' : '#0a84ff') }}"></div></div><div style="flex:0 0 90px;text-align:right"><span class="hint">{{ d($t->due_date, 'j M Y') }}</span></div></div>
 @endforeach
 <div class="hint">Blue = scheduled · red = blocked by another task · green = done. Bars start at the start date (or back off the estimate).</div></div>
 @endif
@@ -83,13 +84,13 @@ $crit = $project->criticalPath();
 <td class="noprint"><div class="row-actions"><a class="icon-btn" href="{{ route('expenses.edit',$e) }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Edit</a></div></td></tr>
 @empty<tr><td colspan="5"><div class="empty">No costs booked to this project.</div></td></tr>@endforelse</table></div></div>
 
-@php $costCats = $project->costByCategory(); $forecast = $project->forecastProfit(); $pInvoices = $project->invoices()->orderByDesc('id')->get(); @endphp
+@php $costCats = $project->costByCategory(); $forecast = $project->forecastProfit(); $pInvoices = $project->invoices->sortByDesc('id'); @endphp
 <div class="card"><div class="card-head"><h3>Finance</h3><span class="hint">forecast {{ money($forecast) }} if the rest goes to estimate</span></div>
 <div class="cols-2">
 <div><div class="fsec" style="margin-top:0">Costs by category</div>
 <div class="tbl-scroll"><table class="tbl"><tr><th>Category</th><th style="text-align:right">Amount</th></tr>
 @forelse($costCats as $cat=>$amt)<tr><td>{{ ucfirst($cat) }}</td><td class="nowrap" style="text-align:right">{{ money($amt) }}</td></tr>@empty<tr><td colspan="2"><div class="empty">No approved costs yet.</div></td></tr>@endforelse</table></div>
-<div class="hint" style="margin-top:8px">Labor so far {{ money($project->laborTotal()) }} · to complete ≈ {{ money($project->remainingCost()) }}</div></div>
+<div class="hint" style="margin-top:8px">Labor so far {{ money($labor ?? $project->laborTotal()) }} · to complete ≈ {{ money($project->remainingCost()) }}</div></div>
 <div><div class="fsec" style="margin-top:0">Billed ({{ $pInvoices->count() }})</div>
 <div class="tbl-scroll"><table class="tbl"><tr><th>Invoice</th><th>Status</th><th style="text-align:right">Total</th></tr>
 @forelse($pInvoices as $inv)<tr><td><a href="{{ route('invoices.show',$inv) }}">{{ $inv->number }}</a></td><td>{!! invoice_status_tag($inv->status) !!}</td><td class="nowrap" style="text-align:right">{{ money($inv->total) }}</td></tr>@empty<tr><td colspan="3"><div class="empty">Nothing billed yet.</div></td></tr>@endforelse</table></div></div>

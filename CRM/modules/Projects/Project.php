@@ -46,28 +46,43 @@ class Project extends Model
 
     public function csat(): ?float
     {
-        $n = $this->feedback()->count();
-        if ($n === 0) {
+        $row = $this->feedback()->selectRaw('COUNT(*) as n, AVG(score) as a')->first();
+        if (! $row || (int) $row->n === 0) {
             return null;
         }
 
-        return round($this->feedback()->avg('score'), 1);
+        return round((float) $row->a, 1);
     }
 
     public function costTotal(): float
     {
+        if ($this->relationLoaded('expenses')) {
+            return (float) $this->expenses->sum('amount');
+        }
+
         return (float) $this->expenses()->sum('amount');
     }
 
     /** Labor cost: logged hours × each task's rate. */
     public function laborTotal(): float
     {
-        return round($this->tasks()->with('times')->get()->sum(fn ($t) => $t->laborCost()), 2);
+        $tasks = $this->relationLoaded('tasks') ? $this->tasks : $this->tasks()->with('times')->get();
+
+        return round($tasks->sum(fn ($t) => $t->laborCost()), 2);
     }
 
     /** Approved costs grouped by category (for the finance view). */
     public function costByCategory(): array
     {
+        if ($this->relationLoaded('expenses')) {
+            return $this->expenses
+                ->where('status', 'approved')
+                ->groupBy(fn ($e) => $e->category ?: 'other')
+                ->map(fn ($rows) => (float) $rows->sum('amount'))
+                ->sortDesc()
+                ->all();
+        }
+
         return $this->expenses()->where('status', 'approved')
             ->selectRaw('COALESCE(category,\'other\') as category, SUM(amount) as t')
             ->groupBy('category')->orderByDesc('t')->pluck('t', 'category')->all();
@@ -76,9 +91,13 @@ class Project extends Model
     /** Estimate to complete: open tasks' remaining hours × their rates. */
     public function remainingCost(): float
     {
+        $tasks = $this->relationLoaded('tasks')
+            ? $this->tasks->whereNotIn('status', ['done'])
+            : $this->tasks()->with('times')->whereNotIn('status', ['done'])->get();
+
         $total = 0;
-        foreach ($this->tasks()->with('times')->whereNotIn('status', ['done'])->get() as $t) {
-            $left = max(0, (int) $t->estimate_minutes - (int) $t->times->sum('minutes'));
+        foreach ($tasks as $t) {
+            $left = max(0, (int) $t->estimate_minutes - $t->minutesWorked());
             $total += $left / 60 * $t->rate();
         }
 
@@ -88,25 +107,42 @@ class Project extends Model
     /** Forecast profit if the rest goes to estimate. */
     public function forecastProfit(): float
     {
-        $spent = (float) $this->expenses()->where('status', 'approved')->sum('amount');
+        $spent = $this->relationLoaded('expenses')
+            ? (float) $this->expenses->where('status', 'approved')->sum('amount')
+            : (float) $this->expenses()->where('status', 'approved')->sum('amount');
 
         return round($this->billedTotal() - $spent - $this->laborTotal() - $this->remainingCost(), 2);
     }
 
     public function estimateMinutes(): int
     {
+        if ($this->relationLoaded('tasks')) {
+            return (int) $this->tasks->sum('estimate_minutes');
+        }
+
         return (int) $this->tasks()->sum('estimate_minutes');
     }
 
     public function workedMinutes(): int
     {
+        if ($this->relationLoaded('tasks')) {
+            return (int) $this->tasks->sum(fn ($t) => $t->minutesWorked());
+        }
+
         return (int) TaskTime::whereIn('task_id', $this->tasks()->pluck('id'))->sum('minutes');
     }
 
     /** Longest dependency chain (the critical path): task ids in order. */
     public function criticalPath(): array
     {
-        $deps = TaskDependency::whereIn('task_id', $this->tasks()->pluck('id'))->get()->groupBy('task_id');
+        if ($this->relationLoaded('tasks') && $this->tasks->every(fn ($t) => $t->relationLoaded('blockers'))) {
+            $ids = $this->tasks->pluck('id');
+            $deps = $this->tasks->flatMap(fn ($t) => $t->blockers)->groupBy('task_id');
+        } else {
+            $ids = $this->tasks()->pluck('id');
+            $deps = TaskDependency::whereIn('task_id', $ids)->get()->groupBy('task_id');
+        }
+
         $memo = [];
         $depth = function ($id) use (&$depth, &$memo, $deps) {
             if (isset($memo[$id])) {
@@ -121,7 +157,7 @@ class Project extends Model
         };
         $best = [];
         $bestLen = 0;
-        foreach ($this->tasks()->pluck('id') as $id) {
+        foreach ($ids as $id) {
             // rebuild one chain by walking deepest blockers
             $chain = [(int) $id];
             $cur = (int) $id;
@@ -145,8 +181,10 @@ class Project extends Model
     /** Unbilled time entries with their task context. */
     public function unbilledTime()
     {
+        $ids = $this->relationLoaded('tasks') ? $this->tasks->pluck('id') : $this->tasks()->pluck('id');
+
         return TaskTime::with(['task', 'user'])
-            ->whereIn('task_id', $this->tasks()->pluck('id'))->whereNull('invoice_id')
+            ->whereIn('task_id', $ids)->whereNull('invoice_id')
             ->orderBy('worked_on')->orderBy('id')->get();
     }
 
@@ -158,6 +196,10 @@ class Project extends Model
     /** Filed revenue (drafts + cancelled never count as billed). */
     public function billedTotal(): float
     {
+        if ($this->relationLoaded('invoices')) {
+            return (float) $this->invoices->whereIn('status', ['sent', 'partial', 'paid', 'overdue'])->sum('total');
+        }
+
         return (float) $this->invoices()->whereIn('status', ['sent', 'partial', 'paid', 'overdue'])->sum('total');
     }
 

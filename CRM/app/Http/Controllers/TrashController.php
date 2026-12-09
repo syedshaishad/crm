@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
+use Modules\Amc\AmcContract;
 use Modules\Cheques\PdcCheque;
+use Modules\Challans\DeliveryChallan;
 use Modules\Challans\DeliveryRoute;
 use Modules\Clients\Client;
 use Modules\Documents\Document;
@@ -18,6 +20,7 @@ use Modules\Petty\PettyEntry;
 use Modules\Products\Product;
 use Modules\Projects\Project;
 use Modules\Proposals\Proposal;
+use Modules\Purchases\PurchaseOrder;
 use Modules\Tasks\Task;
 
 class TrashController extends Controller
@@ -44,8 +47,11 @@ class TrashController extends Controller
         'payment' => [Payment::class, 'Payments'],
         'petty' => [PettyEntry::class, 'Petty cash'],
         'cheque' => [PdcCheque::class, 'Cheques'],
+        'challan' => [DeliveryChallan::class, 'Delivery challans'],
         'route' => [DeliveryRoute::class, 'Delivery routes'],
+        'amc' => [AmcContract::class, 'AMC contracts'],
         'expense' => [Expense::class, 'Expenses'],
+        'purchase-order' => [PurchaseOrder::class, 'Purchase orders'],
         'document' => [Document::class, 'Documents'],
         'expiry' => [ExpiryDocument::class, 'Expiry documents'],
         'asset' => [Asset::class, 'Assets'],

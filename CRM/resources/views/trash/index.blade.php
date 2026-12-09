@@ -3,7 +3,7 @@
 @section('content')
 
 <x-page-header title="Trash" crumb="Restore or permanently delete removed items" icon='<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>'/>
-<p class="fhint" style="max-width:720px">Deleted clients, projects, tasks, invoices, payments, expenses, documents, leads, proposals and users rest here. Restore them, or delete forever.</p>
+<p class="fhint" style="max-width:720px">Deleted records from every module rest here. Restore them, or delete forever.</p>
 @foreach($groups as $g)
 <div class="card ix-card"><div class="card-head"><h2>{{ $g['label'] }} ({{ $g['items']->count() }})</h2></div>
 @if($g['items']->isEmpty())<p class="hint" style="margin:0">Nothing here.</p>@else

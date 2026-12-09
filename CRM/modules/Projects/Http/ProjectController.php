@@ -43,7 +43,7 @@ class ProjectController extends Controller
 
     public function show(Project $project)
     {
-        $project->load(['client', 'tasks.times', 'tasks.checklist', 'expenses', 'documents']);
+        $project->load(['client', 'tasks.times', 'tasks.checklist', 'tasks.blockers.blocker', 'expenses', 'invoices', 'documents']);
         $labor = $project->laborTotal();
         $estMin = $project->estimateMinutes();
         $workedMin = $project->workedMinutes();
