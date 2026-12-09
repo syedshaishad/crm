@@ -28,8 +28,8 @@ Open `index.html` in a browser to browse the set. Click any card to open the ful
 - Theme: light (forced through `localStorage.theme`)
 - Viewport: 1600 × 1000, device scale factor 2
 - Format: PNG, 3200 × 2000
-- Browser: Google Chrome, headless, via Playwright
-- Date: 5 November 2026
+- Browser: Google Chrome, headless (CDP)
+- Date: 10 December 2026
 
 ## Using them on a landing page
 
@@ -39,5 +39,5 @@ Open `index.html` in a browser to browse the set. Click any card to open the ful
 
 ## Notes
 
-- The demo dataset is dated May–October 2026, so a few “this month” counters are zero on pages that default to November 2026. The reports captures use an explicit May–October range so the charts and totals are populated.
+- The demo dataset is dated relative to today (December 2026), so “this month” counters and charts are populated; the reports captures use an explicit Jul–Dec range.
 - No application source files were changed for this set. Temporary auth changes made for capture were reverted; the demo database is back to its original state.

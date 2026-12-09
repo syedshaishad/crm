@@ -3,328 +3,328 @@
         "file": "01-dashboard.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 640035,
+        "png_bytes": 734822,
         "webp": "web/01-dashboard.webp",
-        "webp_bytes": 86648
+        "webp_bytes": 95152
     },
     {
         "file": "02-money-dashboard.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 410357,
+        "png_bytes": 365332,
         "webp": "web/02-money-dashboard.webp",
-        "webp_bytes": 58832
+        "webp_bytes": 62402
     },
     {
         "file": "03-clients.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 451604,
+        "png_bytes": 1215213,
         "webp": "web/03-clients.webp",
-        "webp_bytes": 66494
+        "webp_bytes": 78520
     },
     {
         "file": "04-client-profile.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 541364,
+        "png_bytes": 570703,
         "webp": "web/04-client-profile.webp",
-        "webp_bytes": 58322
+        "webp_bytes": 65904
     },
     {
         "file": "05-client-ledger.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 393229,
+        "png_bytes": 421249,
         "webp": "web/05-client-ledger.webp",
-        "webp_bytes": 70678
+        "webp_bytes": 74384
     },
     {
         "file": "06-leads.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 477867,
+        "png_bytes": 498064,
         "webp": "web/06-leads.webp",
-        "webp_bytes": 72330
+        "webp_bytes": 79470
     },
     {
         "file": "07-proposals.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 522073,
+        "png_bytes": 500365,
         "webp": "web/07-proposals.webp",
-        "webp_bytes": 83136
+        "webp_bytes": 81938
     },
     {
         "file": "08-proposal-detail.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 392491,
+        "png_bytes": 389294,
         "webp": "web/08-proposal-detail.webp",
-        "webp_bytes": 63816
+        "webp_bytes": 65976
     },
     {
         "file": "09-projects.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 553690,
+        "png_bytes": 1279618,
         "webp": "web/09-projects.webp",
-        "webp_bytes": 88210
+        "webp_bytes": 80384
     },
     {
         "file": "10-project-overview.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 414468,
+        "png_bytes": 415937,
         "webp": "web/10-project-overview.webp",
-        "webp_bytes": 72908
+        "webp_bytes": 72790
     },
     {
         "file": "11-tasks.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 522113,
+        "png_bytes": 439014,
         "webp": "web/11-tasks.webp",
-        "webp_bytes": 79700
+        "webp_bytes": 67930
     },
     {
         "file": "12-invoices.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 523609,
+        "png_bytes": 567908,
         "webp": "web/12-invoices.webp",
-        "webp_bytes": 81990
+        "webp_bytes": 92424
     },
     {
         "file": "13-invoice-detail.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 381747,
+        "png_bytes": 378127,
         "webp": "web/13-invoice-detail.webp",
-        "webp_bytes": 62364
+        "webp_bytes": 63962
     },
     {
         "file": "14-public-invoice.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 304649,
+        "png_bytes": 299927,
         "webp": "web/14-public-invoice.webp",
-        "webp_bytes": 51864
+        "webp_bytes": 53410
     },
     {
         "file": "15-public-receipt.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 241126,
+        "png_bytes": 234497,
         "webp": "web/15-public-receipt.webp",
-        "webp_bytes": 39714
+        "webp_bytes": 41694
     },
     {
         "file": "16-payments.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 487668,
+        "png_bytes": 497858,
         "webp": "web/16-payments.webp",
-        "webp_bytes": 75926
+        "webp_bytes": 80054
     },
     {
         "file": "17-expenses.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 509848,
+        "png_bytes": 560987,
         "webp": "web/17-expenses.webp",
-        "webp_bytes": 77170
+        "webp_bytes": 87544
     },
     {
         "file": "18-products.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 503796,
+        "png_bytes": 508662,
         "webp": "web/18-products.webp",
-        "webp_bytes": 77858
+        "webp_bytes": 80828
     },
     {
         "file": "19-purchase-orders.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 471531,
+        "png_bytes": 500409,
         "webp": "web/19-purchase-orders.webp",
-        "webp_bytes": 72250
+        "webp_bytes": 80350
     },
     {
         "file": "20-cheques.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 482083,
+        "png_bytes": 504078,
         "webp": "web/20-cheques.webp",
-        "webp_bytes": 72826
+        "webp_bytes": 79136
     },
     {
         "file": "21-credit-notes.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 369798,
+        "png_bytes": 397929,
         "webp": "web/21-credit-notes.webp",
-        "webp_bytes": 56384
+        "webp_bytes": 62700
     },
     {
         "file": "22-delivery-challans.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 423993,
+        "png_bytes": 464144,
         "webp": "web/22-delivery-challans.webp",
-        "webp_bytes": 63320
+        "webp_bytes": 70498
     },
     {
         "file": "23-delivery-routes.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 324594,
+        "png_bytes": 345853,
         "webp": "web/23-delivery-routes.webp",
-        "webp_bytes": 47380
+        "webp_bytes": 50882
     },
     {
         "file": "24-amc-warranty.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 467996,
+        "png_bytes": 512966,
         "webp": "web/24-amc-warranty.webp",
-        "webp_bytes": 71362
+        "webp_bytes": 80486
     },
     {
         "file": "25-reports-overview.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 318939,
+        "png_bytes": 317310,
         "webp": "web/25-reports-overview.webp",
-        "webp_bytes": 52432
+        "webp_bytes": 53232
     },
     {
         "file": "26-profit-and-loss.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 286433,
+        "png_bytes": 272663,
         "webp": "web/26-profit-and-loss.webp",
-        "webp_bytes": 43460
+        "webp_bytes": 42582
     },
     {
         "file": "27-receivables-ageing.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 341620,
+        "png_bytes": 357476,
         "webp": "web/27-receivables-ageing.webp",
-        "webp_bytes": 57164
+        "webp_bytes": 62642
     },
     {
         "file": "28-gst-returns.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 354926,
+        "png_bytes": 335386,
         "webp": "web/28-gst-returns.webp",
-        "webp_bytes": 66270
+        "webp_bytes": 57718
     },
     {
         "file": "29-client-profitability.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 380142,
+        "png_bytes": 407308,
         "webp": "web/29-client-profitability.webp",
-        "webp_bytes": 67000
+        "webp_bytes": 71508
     },
     {
         "file": "30-hr-overview.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 297830,
+        "png_bytes": 340653,
         "webp": "web/30-hr-overview.webp",
-        "webp_bytes": 42606
+        "webp_bytes": 49586
     },
     {
         "file": "31-payroll-run.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 430341,
+        "png_bytes": 319491,
         "webp": "web/31-payroll-run.webp",
-        "webp_bytes": 69946
+        "webp_bytes": 50378
     },
     {
         "file": "32-attendance.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 290547,
+        "png_bytes": 288810,
         "webp": "web/32-attendance.webp",
-        "webp_bytes": 43678
+        "webp_bytes": 43292
     },
     {
         "file": "33-documents.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 408750,
+        "png_bytes": 413246,
         "webp": "web/33-documents.webp",
-        "webp_bytes": 59566
+        "webp_bytes": 66224
     },
     {
         "file": "34-knowledge-base.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 442075,
+        "png_bytes": 463632,
         "webp": "web/34-knowledge-base.webp",
-        "webp_bytes": 69362
+        "webp_bytes": 76296
     },
     {
         "file": "35-automations.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 394837,
+        "png_bytes": 424069,
         "webp": "web/35-automations.webp",
-        "webp_bytes": 60452
+        "webp_bytes": 67150
     },
     {
         "file": "36-quality-loop.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 437571,
+        "png_bytes": 459612,
         "webp": "web/36-quality-loop.webp",
-        "webp_bytes": 65812
+        "webp_bytes": 72514
     },
     {
         "file": "37-global-search.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 267447,
+        "png_bytes": 279763,
         "webp": "web/37-global-search.webp",
-        "webp_bytes": 39144
+        "webp_bytes": 41894
     },
     {
         "file": "38-settings.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 343778,
+        "png_bytes": 354704,
         "webp": "web/38-settings.webp",
-        "webp_bytes": 55048
+        "webp_bytes": 59180
     },
     {
         "file": "39-branding.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 386751,
+        "png_bytes": 390822,
         "webp": "web/39-branding.webp",
-        "webp_bytes": 63162
+        "webp_bytes": 67040
     },
     {
         "file": "40-client-portal.png",
         "width": 2880,
         "height": 1800,
-        "png_bytes": 167751,
+        "png_bytes": 190154,
         "webp": "web/40-client-portal.webp",
-        "webp_bytes": 36900
+        "webp_bytes": 42822
     },
     {
         "file": "41-login.png",
         "width": 3200,
         "height": 2000,
-        "png_bytes": 207585,
+        "png_bytes": 200889,
         "webp": "web/41-login.webp",
-        "webp_bytes": 20152
+        "webp_bytes": 19834
     }
 ]
