@@ -22,11 +22,17 @@ class ReportController extends Controller
         $byStatus = db_live('invoices')->whereDate('issue_date', '>=', $from)->whereDate('issue_date', '<=', $to)->select('status', DB::raw('COUNT(*) c'), DB::raw('SUM(total) t'))->groupBy('status')->get();
         $byCategory = db_live('expenses')->where('status','approved')->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)
             ->select('category', DB::raw('COUNT(*) c'), DB::raw('SUM(amount) t'))->groupBy('category')->orderByDesc('t')->get();
-        // Revenue trend: last 6 months for the SVG line.
+        // Revenue trend: last 6 months for the SVG line. One grouped query
+        // instead of a sum per month; SUBSTR works on SQLite and MySQL/MariaDB.
+        $trendStart = now()->startOfMonth()->subMonths(5);
+        $monthly = db_live('payments')
+            ->whereDate('paid_on', '>=', $trendStart->toDateString())
+            ->selectRaw('SUBSTR(paid_on, 1, 7) as ym, SUM(amount) as total')
+            ->groupBy('ym')->pluck('total', 'ym');
         $trend = [];
         for ($m = 5; $m >= 0; $m--) {
             $dd = now()->subMonths($m);
-            $trend[] = ['label' => $dd->format('M'), 'value' => (float) db_live('payments')->whereYear('paid_on', $dd->year)->whereMonth('paid_on', $dd->month)->sum('amount')];
+            $trend[] = ['label' => $dd->format('M'), 'value' => (float) ($monthly[$dd->format('Y-m')] ?? 0)];
         }
         $trendMax = max(1, collect($trend)->max('value'));
 
