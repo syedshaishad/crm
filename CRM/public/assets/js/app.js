@@ -332,7 +332,6 @@
   // Designed confirm dialog (replaces every native confirm()).
   // Any form with [data-confirm] pauses here; optional tone/title/label via
   // data-confirm-tone="danger|brand", data-confirm-title, data-confirm-ok.
-  // Any link with [data-confirm-link="formId"] confirms then submits that form.
   // This is a real dialog in the DOM (#confirm-modal), not window.confirm(), so
   // automation and screen readers act on #confirm-ok / [data-modal-close].
   var pendingConfirm = null;
@@ -1987,12 +1986,6 @@ try {
         return data;
       });
     });
-  }
-  function keyToBase64(buffer) {
-    var bytes = new Uint8Array(buffer);
-    var out = '';
-    for (var i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
-    return btoa(out).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
   function urlBase64ToUint8Array(base64) {
     var padding = '='.repeat((4 - base64.length % 4) % 4);
