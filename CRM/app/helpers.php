@@ -328,6 +328,21 @@ if (! function_exists('file_delete')) {
     }
 }
 
+if (! function_exists('month_range')) {
+    // Parsed ?month=YYYY-MM as [Carbon start, first day, last day, normalised YYYY-MM];
+    // an invalid or missing value falls back to the current month.
+    function month_range(?string $month): array
+    {
+        try {
+            $start = Carbon::createFromFormat('Y-m', (string) $month)->startOfMonth();
+        } catch (Throwable $e) {
+            $start = now()->startOfMonth();
+        }
+
+        return [$start, $start->toDateString(), $start->copy()->endOfMonth()->toDateString(), $start->format('Y-m')];
+    }
+}
+
 if (! function_exists('sync_line_items')) {
     /**
      * Reconcile a document's line items with an edit-form submission:

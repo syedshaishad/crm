@@ -18,23 +18,17 @@ class AttendanceController extends Controller
 
     public function index(Request $r)
     {
-        $month = $r->input('month', now()->format('Y-m'));
-        try {
-            $start = \Carbon\Carbon::createFromFormat('Y-m', $month)->startOfMonth();
-        } catch (\Throwable $e) {
-            $start = now()->startOfMonth();
-            $month = $start->format('Y-m');
-        }
+        [$start, $from, $to, $month] = month_range($r->input('month'));
         $me = auth()->user();
         $canAll = $me->isAdmin() || $me->isManager();
         $uid = ($canAll && $r->filled('user_id')) ? (int) $r->user_id : $me->id;
         $marks = Attendance::where('user_id', $uid)
-            ->whereDate('day', '>=', $start->toDateString())->whereDate('day', '<=', $start->copy()->endOfMonth()->toDateString())
+            ->whereDate('day', '>=', $from)->whereDate('day', '<=', $to)
             ->pluck('status', 'day');
         // SQLite returns date objects keyed oddly — normalize to Y-m-d strings.
         $marks = collect($marks)->mapWithKeys(fn ($s, $d) => [substr((string) $d, 0, 10) => $s]);
         $notes = Attendance::where('user_id', $uid)
-            ->whereDate('day', '>=', $start->toDateString())->whereDate('day', '<=', $start->copy()->endOfMonth()->toDateString())
+            ->whereDate('day', '>=', $from)->whereDate('day', '<=', $to)
             ->pluck('note', 'day');
         $notes = collect($notes)->mapWithKeys(fn ($s, $d) => [substr((string) $d, 0, 10) => $s]);
         $summary = ['present' => 0, 'half' => 0, 'leave' => 0, 'absent' => 0];
@@ -47,7 +41,7 @@ class AttendanceController extends Controller
         $next = $start->copy()->addMonth()->gt(now()->startOfMonth()) ? null : $start->copy()->addMonth()->format('Y-m');
         $users = $canAll ? User::where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
         $todayMark = $marks->get(now()->toDateString());
-        $holidays = Holiday::whereDate('day', '>=', $start->toDateString())->whereDate('day', '<=', $start->copy()->endOfMonth()->toDateString())->pluck('name', 'day');
+        $holidays = Holiday::whereDate('day', '>=', $from)->whereDate('day', '<=', $to)->pluck('name', 'day');
         $holidays = collect($holidays)->mapWithKeys(fn ($s, $d) => [substr((string) $d, 0, 10) => $s]);
         $balances = Leave::balances($uid, (int) $start->format('Y'));
 

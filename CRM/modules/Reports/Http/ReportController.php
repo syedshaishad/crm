@@ -73,15 +73,7 @@ class ReportController extends Controller
     /** Staff performance: collections credited to the invoice assignee + billing by creator, vs monthly targets. */
     public function staff(Request $r)
     {
-        $month = $r->input('month', now()->format('Y-m'));
-        try {
-            $start = \Carbon\Carbon::createFromFormat('Y-m', $month)->startOfMonth();
-        } catch (\Throwable $e) {
-            $start = now()->startOfMonth();
-            $month = $start->format('Y-m');
-        }
-        $from = $start->toDateString();
-        $to = $start->copy()->endOfMonth()->toDateString();
+        [$start, $from, $to, $month] = month_range($r->input('month'));
 
         $collected = db_live('payments')->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
             ->whereDate('payments.paid_on', '>=', $from)->whereDate('payments.paid_on', '<=', $to)
@@ -224,15 +216,7 @@ class ReportController extends Controller
     /** Profit & loss: cash revenue vs approved expenses by category. */
     public function pnl(Request $r)
     {
-        $month = $r->input('month', now()->format('Y-m'));
-        try {
-            $start = \Carbon\Carbon::createFromFormat('Y-m', $month)->startOfMonth();
-        } catch (\Throwable $e) {
-            $start = now()->startOfMonth();
-            $month = $start->format('Y-m');
-        }
-        $from = $start->toDateString();
-        $to = $start->copy()->endOfMonth()->toDateString();
+        [$start, $from, $to, $month] = month_range($r->input('month'));
         $revenue = (float) db_live('payments')->whereDate('paid_on', '>=', $from)->whereDate('paid_on', '<=', $to)->sum('amount');
         $byCat = db_live('expenses')->where('status', 'approved')
             ->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)

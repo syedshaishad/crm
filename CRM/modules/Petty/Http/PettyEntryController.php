@@ -15,15 +15,7 @@ class PettyEntryController extends Controller
 
     public function index(Request $r)
     {
-        $month = $r->input('month', now()->format('Y-m'));
-        try {
-            $start = \Carbon\Carbon::createFromFormat('Y-m', $month)->startOfMonth();
-        } catch (\Throwable $e) {
-            $start = now()->startOfMonth();
-            $month = $start->format('Y-m');
-        }
-        $from = $start->toDateString();
-        $to = $start->copy()->endOfMonth()->toDateString();
+        [$start, $from, $to, $month] = month_range($r->input('month'));
 
         $opening = PettyEntry::balanceOn($start->copy()->subDay()->toDateString());
         $rows = PettyEntry::with('creator')->whereDate('entry_date', '>=', $from)->whereDate('entry_date', '<=', $to)
