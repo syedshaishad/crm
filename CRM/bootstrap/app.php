@@ -55,6 +55,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(\App\Http\Middleware\SchedulerHeartbeat::class);
         // Razorpay calls back server-to-server with its own HMAC signature — no session/CSRF.
         // Same for the public client checkout (token-guarded + throttled API-style calls).
+        // Behind CloudPanel/nginx the app sees the proxy, not the visitor.
+        // Trust only the local proxy by default so X-Forwarded-* cannot be
+        // spoofed from outside; set TRUSTED_PROXIES (comma separated) when
+        // the proxy runs elsewhere, or * if the app is unreachable directly.
+        $trusted = (string) env('TRUSTED_PROXIES', '127.0.0.1,::1');
+        $middleware->trustProxies(at: $trusted === '*' ? '*' : array_map('trim', explode(',', $trusted)));
         $middleware->validateCsrfTokens(except: ['webhooks/razorpay', 'invoices/pay/*']);
         $middleware->alias([
             'installed' => EnsureInstalled::class,
