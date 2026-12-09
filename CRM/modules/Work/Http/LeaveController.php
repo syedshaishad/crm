@@ -4,12 +4,11 @@ namespace Modules\Work\Http;
 
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Controller;
 use Modules\Work\Attendance;
 use Modules\Work\Leave;
 use Modules\Work\WorkCalendar;
 
-class LeaveController extends Controller
+class LeaveController extends OwnerScopedController
 {
     public function __construct()
     {
@@ -18,14 +17,8 @@ class LeaveController extends Controller
 
     public function index(Request $r)
     {
-        $me = auth()->user();
-        $canAll = $me->isAdmin() || $me->isManager();
         $q = Leave::with('user')->orderByDesc('id');
-        if (! $canAll) {
-            $q->where('user_id', $me->id);
-        } elseif ($r->filled('user_id')) {
-            $q->where('user_id', $r->user_id);
-        }
+        [$me, $canAll] = $this->scopeToOwner($q, $r);
         if ($r->filled('status')) {
             $q->where('status', $r->status);
         }
@@ -130,3 +123,4 @@ class LeaveController extends Controller
         return back()->with('ok', 'Leave request withdrawn.');
     }
 }
+

@@ -3,12 +3,11 @@
 namespace Modules\Work\Http;
 
 use Illuminate\Http\Request;
-use Illuminate\Routing\Controller;
 use Modules\Tasks\Task;
 use Modules\Tasks\TaskTime;
 use Modules\Work\FieldVisit;
 
-class FieldController extends Controller
+class FieldController extends OwnerScopedController
 {
     public function __construct()
     {
@@ -17,14 +16,8 @@ class FieldController extends Controller
 
     public function index(Request $r)
     {
-        $me = auth()->user();
-        $canAll = $me->isAdmin() || $me->isManager();
         $q = FieldVisit::with(['user', 'task'])->orderByDesc('check_in_at');
-        if (! $canAll) {
-            $q->where('user_id', $me->id);
-        } elseif ($r->filled('user_id')) {
-            $q->where('user_id', $r->user_id);
-        }
+        [$me, $canAll] = $this->scopeToOwner($q, $r);
         if ($r->filled('day')) {
             $q->whereDate('check_in_at', $r->day);
         }
@@ -82,3 +75,4 @@ class FieldController extends Controller
         return back()->with('ok', 'Checked out after '.\Modules\Tasks\TaskTime::fmt($mins ?? 0).($visit->task_id ? ' — logged to the task.' : '.'));
     }
 }
+

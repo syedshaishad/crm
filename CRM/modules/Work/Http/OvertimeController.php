@@ -4,10 +4,9 @@ namespace Modules\Work\Http;
 
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Controller;
 use Modules\Work\OvertimeEntry;
 
-class OvertimeController extends Controller
+class OvertimeController extends OwnerScopedController
 {
     public function __construct()
     {
@@ -16,14 +15,8 @@ class OvertimeController extends Controller
 
     public function index(Request $r)
     {
-        $me = auth()->user();
-        $canAll = $me->isAdmin() || $me->isManager();
         $q = OvertimeEntry::with('user')->orderByDesc('day');
-        if (! $canAll) {
-            $q->where('user_id', $me->id);
-        } elseif ($r->filled('user_id')) {
-            $q->where('user_id', $r->user_id);
-        }
+        [$me, $canAll] = $this->scopeToOwner($q, $r);
         if ($r->filled('status')) {
             $q->where('status', $r->status);
         }
@@ -79,3 +72,4 @@ class OvertimeController extends Controller
         return back()->with('ok', 'Overtime entry withdrawn.');
     }
 }
+

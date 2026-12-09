@@ -4,10 +4,9 @@ namespace Modules\Work\Http;
 
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Controller;
 use Modules\Work\Appraisal;
 
-class AppraisalController extends Controller
+class AppraisalController extends OwnerScopedController
 {
     public function __construct()
     {
@@ -16,14 +15,8 @@ class AppraisalController extends Controller
 
     public function index(Request $r)
     {
-        $me = auth()->user();
-        $canAll = $me->isAdmin() || $me->isManager();
         $q = Appraisal::with(['user', 'reviewer'])->orderByDesc('id');
-        if (! $canAll) {
-            $q->where('user_id', $me->id);
-        } elseif ($r->filled('user_id')) {
-            $q->where('user_id', $r->user_id);
-        }
+        [$me, $canAll] = $this->scopeToOwner($q, $r);
         $users = $canAll ? User::where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
 
         return view('appraisals.index', [
@@ -63,3 +56,4 @@ class AppraisalController extends Controller
         return back()->with('ok', 'Appraisal removed.');
     }
 }
+
