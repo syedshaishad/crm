@@ -6,6 +6,28 @@
 
 ## Unreleased
 
+- Quality pass over the whole app (two audit rounds, every finding fixed and verified):
+  - Trash lists and restores AMC contracts, delivery challans and purchase orders,
+    including their line items.
+  - Invoice totals and paid amounts are rounded to paisa and payments are stored
+    at 2dp, with new tests for the GST calculator and the payment lifecycle.
+  - Private uploads (documents, expense receipts, signatures, proposal covers,
+    task attachments) moved off the world-readable public disk onto a guarded
+    `files/{path}` route; `php artisan files:privatize` migrates existing files.
+  - A new index migration covers project, task, lead, AMC, challan, document and
+    client-request columns that SQLite installations never indexed.
+  - Query work: project detail 73 → 16 queries; the invoice register stats, the
+    six-month report trend, leaves, salary and payroll pages lost their N+1s;
+    expense and challan status headers now run one grouped query each.
+  - The stale-lead filter runs in SQL, the default saved view is applied to an
+    unfiltered list, and global search checks module and permission before
+    querying each group.
+  - `db_live()` detects soft-deletable tables from the schema; logs rotate daily
+    (14 days kept); only the local reverse proxy is trusted for forwarded headers.
+  - Shared helpers replaced four copies of the line-item sync loop, four
+    month-range parsers and the Work registers' owner-scoping.
+  - JWT/PKI dependencies updated to their patched releases; `composer audit` is clean.
+
 - HR section completion (nothing further scoped out):
   - **People directory + per-employee profile** (`/hr/people`, `/hr/people/{user}`):
     staff search/filters, role/department/status, contact, joining, this-month
@@ -34,7 +56,7 @@
     the person receiving them; matching nav links hidden for staff. Payroll,
     structures, advances, loans, exits remain module-permission gated.
   - **Roster navigation**: shifts can page two weeks back/forward (`?week=`).
-  - 11 new feature tests (45 total / 198 assertions).
+  - 11 new feature tests (58 total / 237 assertions).
 
 - Licensing and update trust hardening (the "realistic verdict" pass):
   - certificate signing keys are **pinned in code** (`config/trust_root.php`,
