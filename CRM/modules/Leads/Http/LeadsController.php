@@ -36,11 +36,10 @@ class LeadsController extends Controller
             'won_month' => Lead::where('stage', 'won')->whereYear('updated_at', now()->year)->whereMonth('updated_at', now()->month)->count(),
             'pipeline' => (float) Lead::whereNotIn('stage', ['won', 'lost'])->sum('value'),
             'followups' => Lead::whereNotIn('stage', ['won', 'lost'])->whereNotNull('follow_up_on')->whereDate('follow_up_on', '<=', now()->addDays(7)->toDateString())->count(),
-            'stale' => Lead::whereNotIn('stage', ['won', 'lost'])->get()->filter->isStale()->count(),
+            'stale' => Lead::stale()->count(),
         ];
         if ($staleOnly) {
-            $ids = Lead::whereNotIn('stage', ['won', 'lost'])->get()->filter->isStale()->pluck('id')->all();
-            $q->whereIn('id', $ids ?: [0]);
+            $q->stale();
         }
         $funnel = Lead::select('stage', DB::raw('COUNT(*) c'))->groupBy('stage')->pluck('c', 'stage');
         if ($view === 'board') {

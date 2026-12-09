@@ -65,6 +65,19 @@ class Lead extends Model
         return max(0, min(100, $base + $size + $adj));
     }
 
+    /** Open leads whose follow-up is overdue or that have gone quiet. */
+    public function scopeStale($q)
+    {
+        return $q->whereNotIn('stage', ['won', 'lost'])
+            ->where(function ($w) {
+                $w->where(function ($a) {
+                    $a->whereNotNull('follow_up_on')->whereDate('follow_up_on', '<=', now()->toDateString());
+                })->orWhere(function ($b) {
+                    $b->whereNull('follow_up_on')->where('updated_at', '<', now()->subDays(self::staleDays()));
+                });
+            });
+    }
+
     /** Open leads gone quiet: follow-up overdue, or no follow-up and untouched for staleDays. */
     public function isStale(): bool
     {
