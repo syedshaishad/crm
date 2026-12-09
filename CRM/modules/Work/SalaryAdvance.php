@@ -19,9 +19,22 @@ class SalaryAdvance extends Model
     /** Still owed by a staffer (advances minus recoveries). */
     public static function balance(int $userId): float
     {
-        $adv = (float) self::where('user_id', $userId)->where('kind', 'advance')->sum('amount');
-        $rec = (float) self::where('user_id', $userId)->where('kind', 'recovery')->sum('amount');
+        return (float) (self::balances([$userId])[$userId] ?? 0);
+    }
 
-        return round($adv - $rec, 2);
+    /** Net balance per user id in one grouped query: [user_id => balance]. */
+    public static function balances(iterable $userIds): array
+    {
+        $ids = collect($userIds)->map(fn ($v) => (int) $v)->unique()->values()->all();
+        if (! $ids) {
+            return [];
+        }
+
+        return self::whereIn('user_id', $ids)
+            ->selectRaw("user_id, SUM(CASE WHEN kind = 'recovery' THEN -amount ELSE amount END) as net")
+            ->groupBy('user_id')
+            ->pluck('net', 'user_id')
+            ->mapWithKeys(fn ($v, $id) => [(int) $id => round((float) $v, 2)])
+            ->all();
     }
 }

@@ -5,6 +5,7 @@ namespace Modules\Work\Http;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Modules\Work\Holiday;
+use Modules\Work\WorkCalendar;
 
 class HolidayController extends Controller
 {
@@ -23,6 +24,7 @@ class HolidayController extends Controller
         abort_unless(auth()->user()->isAdmin() || auth()->user()->isManager(), 403, 'Only managers mark holidays.');
         $data = $r->validate(['day' => 'required|date|unique:holidays,day', 'name' => 'required|string|max:120']);
         Holiday::create($data);
+        WorkCalendar::flush();
 
         return back()->with('ok', 'Holiday marked — payroll skips it automatically.');
     }
@@ -34,6 +36,7 @@ class HolidayController extends Controller
             abort(403, 'Only managers manage holidays.');
         }
         $holiday->delete();
+        WorkCalendar::flush();
 
         return back()->with('ok', 'Holiday removed.');
     }

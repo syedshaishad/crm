@@ -13,16 +13,32 @@ use Carbon\Carbon;
  */
 class WorkCalendar
 {
+    private const HOLIDAY_KEY = 'work.holiday_days';
+
     /** Holiday dates in an inclusive range, as a Y-m-d keyed lookup set. */
     public static function holidaysBetween(string $from, string $to): array
     {
-        $dates = Holiday::whereDate('day', '>=', $from)
-            ->whereDate('day', '<=', $to)
-            ->pluck('day')
-            ->map(fn ($d) => substr((string) $d, 0, 10))
-            ->all();
+        // Container-scoped, so it is shared within one request but never
+        // leaks into the next one (or the next queue job / test).
+        if (! app()->bound(self::HOLIDAY_KEY)) {
+            app()->scoped(self::HOLIDAY_KEY, fn () => Holiday::pluck('day')
+                ->map(fn ($d) => substr((string) $d, 0, 10))
+                ->all());
+        }
 
-        return array_fill_keys($dates, true);
+        // Y-m-d strings compare correctly as plain strings.
+        return array_fill_keys(
+            array_filter(app(self::HOLIDAY_KEY), fn ($d) => $d >= $from && $d <= $to),
+            true
+        );
+    }
+
+    /** Drop memoised lookups; call after a holiday is added or removed. */
+    public static function flush(): void
+    {
+        if (app()->bound(self::HOLIDAY_KEY)) {
+            app()->forgetInstance(self::HOLIDAY_KEY);
+        }
     }
 
     /** @param array<string,bool> $holidays Set returned by holidaysBetween(). */

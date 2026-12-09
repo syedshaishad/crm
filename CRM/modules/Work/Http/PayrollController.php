@@ -30,7 +30,7 @@ class PayrollController extends Controller
     {
         $this->authorizeManager();
 
-        return view('payroll.index', ['rows' => Payroll::orderByDesc('month')->paginate(perPage())]);
+        return view('payroll.index', ['rows' => Payroll::with('slips')->orderByDesc('month')->paginate(perPage())]);
     }
 
     /** Managers/admins only — salaries are not staff reading. */

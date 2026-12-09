@@ -21,8 +21,9 @@ class SalaryAdvanceController extends OwnerScopedController
         $rows = $q->paginate(perPage())->withQueryString();
         $balances = [];
         $who = $canAll ? User::where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect([$me]);
+        $net = SalaryAdvance::balances($who->pluck('id'));
         foreach ($who as $u) {
-            $b = SalaryAdvance::balance((int) $u->id);
+            $b = (float) ($net[$u->id] ?? 0);
             if ($b != 0) {
                 $balances[] = ['user' => $u, 'balance' => $b];
             }
