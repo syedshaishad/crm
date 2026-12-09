@@ -104,10 +104,14 @@ class Invoice extends Model
         $this->cgst_amount = $split ? round($gst / 2, 2) : 0;
         $this->sgst_amount = $split ? round($gst / 2, 2) : 0;
         $this->igst_amount = $split ? 0 : $gst;
-        $this->total = $computed['taxable'] + $gst;
+        $this->total = round($computed['taxable'] + $gst, 2);
         // Claimed TDS settles the invoice exactly like cash: one writer, so
         // status, overdue, guards, portal and reminders all stay consistent.
-        $this->paid_amount = $this->payments()->sum('amount') + (float) DB::table('tds_entries')->where('invoice_id', $this->id)->where('kind', 'receivable')->sum('amount');
+        $this->paid_amount = round(
+            (float) $this->payments()->sum('amount')
+            + (float) DB::table('tds_entries')->where('invoice_id', $this->id)->where('kind', 'receivable')->sum('amount'),
+            2
+        );
         $this->save();
     }
 
