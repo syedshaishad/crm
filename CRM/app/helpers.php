@@ -277,10 +277,20 @@ if (! function_exists('db_live')) {
     // Do NOT use it where trashed rows must stay visible (e.g. document numbers).
     function db_live(string $table)
     {
-        static $soft = ['clients', 'projects', 'tasks', 'invoices', 'payments', 'expenses', 'proposals', 'leads', 'products', 'amc_contracts', 'pdc_cheques', 'expiry_documents'];
+        // Detect soft deletes from the schema (cached per request) so a new
+        // soft-deletable table can never silently leak trashed rows again.
+        static $soft = [];
         $q = DB::table($table);
+        if (! array_key_exists($table, $soft)) {
+            try {
+                $soft[$table] = Illuminate\Support\Facades\Schema::hasColumn($table, 'deleted_at');
+            } catch (Throwable $e) {
+                // No DB/schema at hand (e.g. during install): keep the known list.
+                $soft[$table] = in_array($table, ['clients', 'projects', 'tasks', 'invoices', 'payments', 'expenses', 'proposals', 'leads', 'products', 'amc_contracts', 'pdc_cheques', 'expiry_documents'], true);
+            }
+        }
 
-        return in_array($table, $soft, true) ? $q->whereNull($table.'.deleted_at') : $q;
+        return $soft[$table] ? $q->whereNull($table.'.deleted_at') : $q;
     }
 }
 
