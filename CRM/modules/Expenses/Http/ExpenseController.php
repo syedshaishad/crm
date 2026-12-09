@@ -33,16 +33,21 @@ class ExpenseController extends Controller
         if ($r->filled('status') && in_array($r->status, ['pending', 'approved', 'rejected'], true)) {
             $q->where('status', $r->status);
         }
-        $pending = Expense::where('status', 'pending')->count();
-
         $base = Expense::query();
+        $counts = (clone $base)->selectRaw('status, COUNT(*) as c')->groupBy('status')->pluck('c', 'status');
+        $amounts = (clone $base)->selectRaw(
+            "COALESCE(SUM(CASE WHEN status = 'approved' THEN amount ELSE 0 END), 0) as approved, "
+            .'COALESCE(SUM(CASE WHEN spent_on BETWEEN ? AND ? THEN amount ELSE 0 END), 0) as month',
+            [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()]
+        )->first();
+        $pending = (int) ($counts['pending'] ?? 0);
         $stats = [
-            'total' => (clone $base)->count(),
+            'total' => (int) $counts->sum(),
             'pending' => $pending,
-            'approved' => (float) (clone $base)->where('status', 'approved')->sum('amount'),
-            'approved_count' => (clone $base)->where('status', 'approved')->count(),
-            'rejected' => (clone $base)->where('status', 'rejected')->count(),
-            'month' => (float) (clone $base)->whereBetween('spent_on', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])->sum('amount'),
+            'approved' => (float) ($amounts->approved ?? 0),
+            'approved_count' => (int) ($counts['approved'] ?? 0),
+            'rejected' => (int) ($counts['rejected'] ?? 0),
+            'month' => (float) ($amounts->month ?? 0),
         ];
 
         return view('expenses.index', [

@@ -26,11 +26,12 @@ class DeliveryChallanController extends Controller
         if ($r->filled('status')) {
             $q->where('status', $r->status);
         }
+        $counts = DeliveryChallan::selectRaw('status, COUNT(*) as c')->groupBy('status')->pluck('c', 'status');
         $stats = [
-            'total' => DeliveryChallan::count(),
-            'draft' => DeliveryChallan::where('status', 'draft')->count(),
-            'issued' => DeliveryChallan::where('status', 'issued')->count(),
-            'cancelled' => DeliveryChallan::where('status', 'cancelled')->count(),
+            'total' => (int) $counts->sum(),
+            'draft' => (int) ($counts['draft'] ?? 0),
+            'issued' => (int) ($counts['issued'] ?? 0),
+            'cancelled' => (int) ($counts['cancelled'] ?? 0),
             'issued_value' => (float) DeliveryChallan::where('status', 'issued')->sum('subtotal'),
         ];
 
