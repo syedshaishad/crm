@@ -328,6 +328,39 @@ if (! function_exists('file_delete')) {
     }
 }
 
+if (! function_exists('sync_line_items')) {
+    /**
+     * Reconcile a document's line items with an edit-form submission:
+     * update kept lines, delete removed ones, append new ones.
+     * $items must return a FRESH relation each call (fn () => $invoice->items()):
+     * reusing one relation would accumulate where clauses across finds.
+     * $payload($it, $line) returns the attributes for one submitted line
+     * ($line is the existing model on update, null on create).
+     */
+    function sync_line_items(callable $items, array $existing, $remove, array $new, callable $payload): void
+    {
+        $remove = collect($remove)->map(fn ($v) => (int) $v);
+        foreach ($existing as $id => $it) {
+            $line = $items()->find((int) $id);
+            if (! $line) {
+                continue;
+            }
+            if ($remove->contains($line->id)) {
+                $line->delete();
+
+                continue;
+            }
+            $line->update($payload($it, $line));
+        }
+        if ($remove->isNotEmpty()) {
+            $items()->whereIn('id', $remove)->delete();
+        }
+        foreach ($new as $it) {
+            $items()->create($payload($it, null));
+        }
+    }
+}
+
 if (! function_exists('client_outstanding')) {
     // Unpaid across non-cancelled invoices, net of unlinked advance payments.
     function client_outstanding(int $clientId): float

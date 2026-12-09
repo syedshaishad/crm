@@ -126,27 +126,13 @@ class DeliveryChallanController extends Controller
             'transporter' => $data['transporter'] ?? null, 'eway_bill' => $data['eway_bill'] ?? null,
             'notes' => $data['notes'] ?? null,
         ]);
-        $remove = collect($data['remove_items'] ?? [])->map(fn ($v) => (int) $v);
-        foreach ($data['items_existing'] ?? [] as $id => $it) {
-            $line = $challan->items()->find((int) $id);
-            if (! $line) {
-                continue;
-            }
-            if ($remove->contains($line->id)) {
-                $line->delete();
-
-                continue;
-            }
-            $line->update(['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'qty' => $it['qty'], 'unit' => $it['unit'] ?? 'NOS', 'rate' => $it['rate'] ?? 0, 'amount' => round($it['qty'] * ($it['rate'] ?? 0), 2)]);
-        }
-        if ($challan->items()->whereIn('id', $remove)->exists()) {
-            $challan->items()->whereIn('id', $remove)->delete();
-        }
-        if (! empty($data['items'])) {
-            foreach ($data['items'] as $it) {
-                $challan->items()->create(['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'qty' => $it['qty'], 'unit' => $it['unit'] ?? 'NOS', 'rate' => $it['rate'] ?? 0, 'amount' => round($it['qty'] * ($it['rate'] ?? 0), 2)]);
-            }
-        }
+        sync_line_items(
+            fn () => $challan->items(),
+            $data['items_existing'] ?? [],
+            $data['remove_items'] ?? [],
+            $data['items'] ?? [],
+            fn ($it) => ['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'qty' => $it['qty'], 'unit' => $it['unit'] ?? 'NOS', 'rate' => $it['rate'] ?? 0, 'amount' => round($it['qty'] * ($it['rate'] ?? 0), 2)]
+        );
         $challan->recalc();
 
         return redirect()->route('challans.show', $challan)->with('ok', 'Challan updated.');
@@ -177,3 +163,4 @@ class DeliveryChallanController extends Controller
         return NextNumber::take('DC-', 'delivery_challans');
     }
 }
+

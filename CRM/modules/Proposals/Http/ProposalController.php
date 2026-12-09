@@ -169,27 +169,13 @@ class ProposalController extends Controller
             'discount' => $data['discount'] ?? 0,
             'assigned_to' => auth()->user()->canManageInvoices() ? $this->resolveAssignee($r, auth()->user(), $proposal->assigned_to) : $proposal->assigned_to,
         ]);
-        $remove = collect($data['remove_items'] ?? [])->map(fn ($v) => (int) $v);
-        foreach ($data['items_existing'] ?? [] as $id => $it) {
-            $line = $proposal->items()->find((int) $id);
-            if (! $line) {
-                continue;
-            }
-            if ($remove->contains($line->id)) {
-                $line->delete();
-
-                continue;
-            }
-            $line->update(['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'billing' => $it['billing'] ?? $line->billing ?? 'once', 'qty' => $it['qty'], 'rate' => $it['rate'], 'discount_percent' => $it['discount_percent'] ?? 0, 'amount' => round($it['qty'] * $it['rate'], 2)]);
-        }
-        if ($proposal->items()->whereIn('id', $remove)->exists()) {
-            $proposal->items()->whereIn('id', $remove)->delete();
-        }
-        if (! empty($data['items'])) {
-            foreach ($data['items'] as $it) {
-                $proposal->items()->create(['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'billing' => $it['billing'] ?? 'once', 'qty' => $it['qty'], 'rate' => $it['rate'], 'discount_percent' => $it['discount_percent'] ?? 0, 'amount' => round($it['qty'] * $it['rate'], 2)]);
-            }
-        }
+        sync_line_items(
+            fn () => $proposal->items(),
+            $data['items_existing'] ?? [],
+            $data['remove_items'] ?? [],
+            $data['items'] ?? [],
+            fn ($it, $line) => ['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'billing' => $it['billing'] ?? $line->billing ?? 'once', 'qty' => $it['qty'], 'rate' => $it['rate'], 'discount_percent' => $it['discount_percent'] ?? 0, 'amount' => round($it['qty'] * $it['rate'], 2)]
+        );
         $proposal->recalc();
         if ($r->hasFile('cover')) {
             if ($reason = upload_reject_reason($r->file('cover'))) {
@@ -573,5 +559,6 @@ class ProposalController extends Controller
         return redirect()->route('invoices.show', $inv)->with('ok', 'Proposal '.$proposal->number.' converted to invoice '.$inv->number.'.'.($schedules ? ' Recurring: '.implode(', ', $schedules).'.' : ''));
     }
 }
+
 
 

@@ -315,29 +315,13 @@ class InvoiceController extends Controller
             'currency' => $currency, 'exchange_rate' => $fx,
             'assigned_to' => auth()->user()->canManageInvoices() ? $this->resolveAssignee($r, auth()->user(), $invoice->assigned_to) : $invoice->assigned_to,
         ]);
-        $remove = collect($data['remove_items'] ?? [])->map(fn ($v) => (int) $v);
-        foreach ($data['items_existing'] ?? [] as $id => $it) {
-            $line = $invoice->items()->find((int) $id);
-            if (! $line) {
-                continue;
-            }
-            if ($remove->contains($line->id)) {
-                $line->delete();
-
-                continue;
-            }
-            $rateInr = round((float) $it['rate'] * $fx, 2);
-            $line->update(['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'qty' => $it['qty'], 'rate' => $rateInr, 'discount_percent' => $it['discount_percent'] ?? 0, 'amount' => round($it['qty'] * $rateInr, 2)]);
-        }
-        if ($invoice->items()->whereIn('id', $remove)->exists()) {
-            $invoice->items()->whereIn('id', $remove)->delete();
-        }
-        if (! empty($data['items'])) {
-            foreach ($data['items'] as $it) {
-                $rateInr = round((float) $it['rate'] * $fx, 2);
-                $invoice->items()->create(['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'qty' => $it['qty'], 'rate' => $rateInr, 'discount_percent' => $it['discount_percent'] ?? 0, 'amount' => round($it['qty'] * $rateInr, 2)]);
-            }
-        }
+        sync_line_items(
+            fn () => $invoice->items(),
+            $data['items_existing'] ?? [],
+            $data['remove_items'] ?? [],
+            $data['items'] ?? [],
+            fn ($it) => ['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'qty' => $it['qty'], 'rate' => round((float) $it['rate'] * $fx, 2), 'discount_percent' => $it['discount_percent'] ?? 0, 'amount' => round($it['qty'] * round((float) $it['rate'] * $fx, 2), 2)]
+        );
         // Re-sync totals and roll status to match what is actually paid
         // (cancelled/draft stay as set above).
         Payment::syncInvoice($invoice->id);
@@ -652,4 +636,5 @@ class InvoiceController extends Controller
         return back()->with('ok', 'Recurring schedule deleted.');
     }
 }
+
 

@@ -136,27 +136,13 @@ class PurchaseOrderController extends Controller
             'notes' => $data['notes'] ?? null, 'discount' => $data['discount'] ?? 0,
             'assigned_to' => $data['assigned_to'] ?? null,
         ]);
-        $remove = collect($data['remove_items'] ?? [])->map(fn ($v) => (int) $v);
-        foreach ($data['items_existing'] ?? [] as $id => $it) {
-            $line = $purchaseOrder->items()->find((int) $id);
-            if (! $line) {
-                continue;
-            }
-            if ($remove->contains($line->id)) {
-                $line->delete();
-
-                continue;
-            }
-            $line->update(['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'qty' => $it['qty'], 'rate' => $it['rate'], 'amount' => round($it['qty'] * $it['rate'], 2)]);
-        }
-        if ($purchaseOrder->items()->whereIn('id', $remove)->exists()) {
-            $purchaseOrder->items()->whereIn('id', $remove)->delete();
-        }
-        if (! empty($data['items'])) {
-            foreach ($data['items'] as $it) {
-                $purchaseOrder->items()->create(['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'qty' => $it['qty'], 'rate' => $it['rate'], 'amount' => round($it['qty'] * $it['rate'], 2)]);
-            }
-        }
+        sync_line_items(
+            fn () => $purchaseOrder->items(),
+            $data['items_existing'] ?? [],
+            $data['remove_items'] ?? [],
+            $data['items'] ?? [],
+            fn ($it) => ['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'qty' => $it['qty'], 'rate' => $it['rate'], 'amount' => round($it['qty'] * $it['rate'], 2)]
+        );
         $purchaseOrder->recalc();
 
         return redirect()->route('purchase-orders.show', $purchaseOrder)->with('ok', 'Purchase order updated.');
@@ -210,3 +196,4 @@ class PurchaseOrderController extends Controller
         return NextNumber::take('PO-', 'purchase_orders');
     }
 }
+
