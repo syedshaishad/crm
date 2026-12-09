@@ -39,19 +39,25 @@ class InvoiceController extends Controller
         }
 
         $base = Invoice::visibleTo(auth()->user());
-        $open = (clone $base)->whereIn('status', ['sent', 'partial', 'overdue']);
+        $counts = (clone $base)->selectRaw('status, COUNT(*) as c')->groupBy('status')->pluck('c', 'status');
+        $money = (clone $base)->selectRaw(
+            "COALESCE(SUM(CASE WHEN status IN ('sent','partial','paid','overdue') THEN total ELSE 0 END), 0) as invoiced, "
+            ."COALESCE(SUM(paid_amount), 0) as collected, "
+            ."COALESCE(SUM(CASE WHEN status IN ('sent','partial','overdue') AND total > paid_amount + COALESCE(writeoff_amount, 0) "
+            ."THEN total - paid_amount - COALESCE(writeoff_amount, 0) ELSE 0 END), 0) as outstanding"
+        )->first();
+        $c = fn (string $status) => (int) ($counts[$status] ?? 0);
         $stats = [
-            'total' => (clone $base)->count(),
-            'draft' => (clone $base)->where('status', 'draft')->count(),
-            'sent' => (clone $base)->where('status', 'sent')->count(),
-            'partial' => (clone $base)->where('status', 'partial')->count(),
-            'overdue' => (clone $base)->where('status', 'overdue')->count(),
-            'paid' => (clone $base)->where('status', 'paid')->count(),
-            'cancelled' => (clone $base)->where('status', 'cancelled')->count(),
-            'invoiced' => (float) (clone $base)->whereIn('status', ['sent', 'partial', 'paid', 'overdue'])->sum('total'),
-            'outstanding' => (float) ((clone $open)->whereRaw('total > paid_amount + COALESCE(writeoff_amount,0)')
-                ->selectRaw('COALESCE(SUM(total - paid_amount - COALESCE(writeoff_amount,0)),0) as v')->first()->v ?? 0),
-            'collected' => (float) (clone $base)->sum('paid_amount'),
+            'total' => (int) $counts->sum(),
+            'draft' => $c('draft'),
+            'sent' => $c('sent'),
+            'partial' => $c('partial'),
+            'overdue' => $c('overdue'),
+            'paid' => $c('paid'),
+            'cancelled' => $c('cancelled'),
+            'invoiced' => (float) ($money->invoiced ?? 0),
+            'outstanding' => (float) ($money->outstanding ?? 0),
+            'collected' => (float) ($money->collected ?? 0),
         ];
 
         return view('invoices.index', ['invoices' => $q->paginate(perPage())->withQueryString(), 'q' => $r->q, 'status' => $r->status, 'stats' => $stats]);
