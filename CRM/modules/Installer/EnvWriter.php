@@ -4,10 +4,18 @@ namespace Modules\Installer;
 
 class EnvWriter
 {
+    /** @param string|null $basePath Root holding .env (defaults to the app root; tests pass a sandbox). */
+    public function __construct(private ?string $basePath = null) {}
+
+    private function base(): string
+    {
+        return $this->basePath ?? base_path();
+    }
+
     public function write(array $values): void
     {
-        $envPath = base_path('.env');
-        $example = base_path('.env.example');
+        $envPath = $this->base().'/.env';
+        $example = $this->base().'/.env.example';
         if (! file_exists($envPath) && file_exists($example)) {
             copy($example, $envPath);
         }
@@ -22,9 +30,17 @@ class EnvWriter
                 $content = rtrim($content)."\n".$line."\n";
             }
         }
-        // Backup previous .env before overwrite
+        // Backup previous .env before overwrite (keep only the newest copy:
+        // old backups hold stale secrets and silently pile up on every write).
         if (file_exists($envPath)) {
-            copy($envPath, base_path('.env.backup.'.date('YmdHis')));
+            $backup = $this->base().'/.env.backup.'.date('YmdHis');
+            copy($envPath, $backup);
+            @chmod($backup, 0600);
+            $old = glob($this->base().'/.env.backup.*') ?: [];
+            rsort($old);
+            foreach (array_slice($old, 1) as $stale) {
+                @unlink($stale);
+            }
         }
         file_put_contents($envPath, $content);
     }
