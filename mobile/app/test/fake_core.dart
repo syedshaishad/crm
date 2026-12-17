@@ -77,6 +77,29 @@ class FakeCore implements CoreApi {
 
   Map<String, dynamic> get leadJson => leads.first;
 
+  static const dashboardJson = {
+    'stats': {
+      'clients': 1, 'projects': 1, 'open_tasks': 1, 'unpaid_invoices': 1,
+      'billed': 59000.0, 'collected': 20000.0, 'outstanding': 39000.0,
+      'overdue': 0.0, 'collection_rate': 34, 'expenses': 1200.0, 'pipeline': 120000.0,
+    },
+    'trend': [
+      {'label': 'Jul', 'revenue': 100.0, 'expenses': 50.0},
+      {'label': 'Aug', 'revenue': 200.0, 'expenses': 80.0},
+      {'label': 'Sep', 'revenue': 150.0, 'expenses': 60.0},
+      {'label': 'Oct', 'revenue': 300.0, 'expenses': 90.0},
+      {'label': 'Nov', 'revenue': 250.0, 'expenses': 70.0},
+      {'label': 'Dec', 'revenue': 400.0, 'expenses': 120.0},
+    ],
+    'recent_invoices': [
+      {'id': 7, 'number': 'INV-00007', 'client': 'Acme Corp', 'status': 'draft', 'total': 59000.0, 'balance': 39000.0},
+    ],
+    'overdue_invoices': <Map<String, dynamic>>[],
+    'due_tasks': [
+      {'id': 3, 'title': 'Prepare December report', 'status': 'todo', 'due_date': '2026-12-20'},
+    ],
+  };
+
   static const taskJson = {
     'id': 3,
     'title': 'Prepare December report',
@@ -126,6 +149,7 @@ class FakeCore implements CoreApi {
   @override
   Future<CoreResult> get(String path) async {
     getCalls++;
+    if (path.startsWith('api/v1/dashboard')) return const CoreResult.ok(dashboardJson);
     if (path.startsWith('api/v1/clients/')) {
       final id = int.tryParse(path.split('/').last) ?? 0;
       final c = clients.firstWhere((row) => row['id'] == id, orElse: () => clients.first);

@@ -30,11 +30,16 @@ abstract class AuthStore {
   Future<SavedAuth?> read();
   Future<void> save(SavedAuth auth);
   Future<void> clear();
+
+  /// Server address remembered across sign-outs (prefilled on the login screen).
+  Future<String?> lastServer();
+  Future<void> rememberServer(String url);
 }
 
 class SecureAuthStore implements AuthStore {
   static const _storage = FlutterSecureStorage();
   static const _key = 'crm.auth';
+  static const _serverKey = 'crm.last_server';
 
   @override
   Future<SavedAuth?> read() async {
@@ -52,13 +57,20 @@ class SecureAuthStore implements AuthStore {
 
   @override
   Future<void> clear() => _storage.delete(key: _key);
+
+  @override
+  Future<String?> lastServer() => _storage.read(key: _serverKey);
+
+  @override
+  Future<void> rememberServer(String url) => _storage.write(key: _serverKey, value: url);
 }
 
 /// In-memory store for tests and desktop previews.
 class MemoryAuthStore implements AuthStore {
   SavedAuth? saved;
+  String? server;
 
-  MemoryAuthStore([this.saved]);
+  MemoryAuthStore([this.saved, this.server]);
 
   @override
   Future<SavedAuth?> read() async => saved;
@@ -68,4 +80,10 @@ class MemoryAuthStore implements AuthStore {
 
   @override
   Future<void> clear() async => saved = null;
+
+  @override
+  Future<String?> lastServer() async => server;
+
+  @override
+  Future<void> rememberServer(String url) async => server = url;
 }

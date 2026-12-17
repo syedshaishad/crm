@@ -14,6 +14,9 @@ class AppState extends ChangeNotifier {
   UserProfile? user;
   ServerInfo? server;
   String? serverUrl;
+
+  /// Survives sign-out so the login screen can prefill it.
+  String? lastServer;
   bool ready = false;
 
   AppState({required this.store, required this.createCore});
@@ -22,6 +25,7 @@ class AppState extends ChangeNotifier {
 
   /// Restore a previous login from secure storage and validate the token.
   Future<void> restore() async {
+    lastServer = await store.lastServer();
     final saved = await store.read();
     if (saved != null && saved.token.isNotEmpty && saved.serverUrl.isNotEmpty) {
       try {
@@ -67,6 +71,8 @@ class AppState extends ChangeNotifier {
     final data = res.data as JsonMap? ?? const {};
     _core = core;
     this.serverUrl = serverUrl;
+    lastServer = serverUrl;
+    await store.rememberServer(serverUrl);
     server = ServerInfo.fromJson((data['server'] as JsonMap?) ?? const {});
     user = UserProfile.fromJson((data['user'] as JsonMap?) ?? const {});
     await store.save(SavedAuth(token: '${data['token']}', serverUrl: serverUrl, user: user!, server: server!));
@@ -88,6 +94,7 @@ class AppState extends ChangeNotifier {
     _core = null;
     user = null;
     server = null;
+    lastServer = serverUrl ?? lastServer;
     serverUrl = null;
     notifyListeners();
   }

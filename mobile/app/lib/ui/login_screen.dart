@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../core/session.dart';
 import 'app_scope.dart';
-import 'theme.dart';
 import 'widgets.dart';
 
 /// Server + credential gate. The customer points the app at their own CRM
@@ -24,7 +23,19 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   bool _needsTwofa = false;
   bool _obscure = true;
+  bool _prefilled = false;
   CoreError? _error;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Prefill the last server the user signed in to (kept across sign-outs).
+    if (!_prefilled) {
+      _prefilled = true;
+      final last = AppScope.read(context).lastServer;
+      if (last != null && last.isNotEmpty) _server.text = last;
+    }
+  }
 
   @override
   void dispose() {
@@ -170,9 +181,9 @@ class SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: pageBackground,
-      body: Center(
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: const Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           BrandMark(),
           SizedBox(height: 22),

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthApi;
 use App\Http\Controllers\Api\V1\ClientApi;
+use App\Http\Controllers\Api\V1\DashboardApi;
 use App\Http\Controllers\Api\V1\ExpenseApi;
 use App\Http\Controllers\Api\V1\InvoiceApi;
 use App\Http\Controllers\Api\V1\LeadApi;
@@ -28,6 +29,7 @@ Route::middleware(['installed', 'auth:sanctum', 'api.active', 'license', 'module
     Route::get('ping', fn () => ['ok' => true, 'version' => app_version()])->name('ping');
     Route::get('me', [AuthApi::class, 'me'])->name('me');
     Route::post('logout', [AuthApi::class, 'logout'])->name('logout');
+    Route::get('dashboard', [DashboardApi::class, 'show'])->name('dashboard');
 
     // Read-only surface: any valid token (full or read-only scope).
     // Each resource is additionally gated by the owner's module permission.

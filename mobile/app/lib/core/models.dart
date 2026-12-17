@@ -167,6 +167,39 @@ class TaskItem {
       );
 }
 
+/// One shot of the server's `api/v1/dashboard` payload.
+class DashboardSnapshot {
+  final JsonMap stats;
+  final List<JsonMap> trend;
+  final List<JsonMap> recentInvoices;
+  final List<JsonMap> overdueInvoices;
+  final List<JsonMap> dueTasks;
+
+  const DashboardSnapshot({
+    this.stats = const {},
+    this.trend = const [],
+    this.recentInvoices = const [],
+    this.overdueInvoices = const [],
+    this.dueTasks = const [],
+  });
+
+  factory DashboardSnapshot.fromJson(JsonMap j) {
+    List<JsonMap> rows(dynamic v) => ((v as List?) ?? const []).map((e) => e as JsonMap).toList();
+
+    return DashboardSnapshot(
+      stats: (j['stats'] as JsonMap?) ?? const {},
+      trend: rows(j['trend']),
+      recentInvoices: rows(j['recent_invoices']),
+      overdueInvoices: rows(j['overdue_invoices']),
+      dueTasks: rows(j['due_tasks']),
+    );
+  }
+
+  double stat(String key) => (stats[key] as num?)?.toDouble() ?? 0;
+
+  int count(String key) => (stats[key] as num?)?.toInt() ?? 0;
+}
+
 /// One page of a Laravel API resource collection.
 class ApiPage<T> {
   final List<T> items;
