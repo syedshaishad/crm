@@ -122,10 +122,11 @@ targets and repeat for older or emulated devices.
 The Dart side already picks `DynamicLibrary.process()` on iOS, so the Rust core
 just has to be linked into the Runner binary.
 
-1. **Get the project on the Mac** (git clone, or `scp -r` from this machine).
-2. **Toolchain**: Xcode from the App Store (+ `xcode-select --install`),
-   Flutter (see flutter.dev), Rust via rustup, CocoaPods (`brew install cocoapods`
-   or `gem install cocoapods`).
+1. **Get the project on the Mac**: `git clone https://github.com/syedshaishad/crm.git`
+   (or `scp -r` from this machine), then `cd mobile`.
+2. **Toolchain**: run `./setup_macos.sh` - it installs Flutter, Rust (with the
+   iOS targets) and CocoaPods via Homebrew where missing. Xcode itself comes
+   from the App Store (+ `xcode-select --install`), opened once to accept.
 3. **Build the Rust core**: `cd rust && ./build_ios.sh` - creates
    `app/ios/Runner/libcrm_core_device.a` and `libcrm_core_sim.a`.
 4. **Link it in Xcode** (`ios/Runner.xcworkspace`, target Runner):
