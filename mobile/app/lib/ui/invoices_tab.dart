@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import 'api_list.dart';
 import 'app_scope.dart';
-import 'invoice_form.dart';
+import 'document_form.dart';
 import 'widgets.dart';
 
 /// Invoice register with status filter chips.
@@ -47,7 +47,7 @@ class _InvoicesTabState extends State<InvoicesTab> {
           child: IconButton.filledTonal(
             tooltip: 'New invoice',
             onPressed: () async {
-              final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const InvoiceFormScreen()));
+              final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const DocumentFormScreen(kind: DocKind.invoice)));
               if (saved == true && mounted) setState(() => _refresh++);
             },
             icon: const Icon(Icons.add),

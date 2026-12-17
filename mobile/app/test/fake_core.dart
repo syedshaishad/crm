@@ -116,7 +116,23 @@ class FakeCore implements CoreApi {
 
   static const expenseJson = {'id': 5, 'number': 'EXP-00005', 'title': 'Domain renewal', 'category': 'hosting', 'vendor': 'Namecheap', 'method': 'card', 'amount': 1200.0, 'spent_on': '2026-12-03', 'status': 'approved'};
 
-  static const proposalJson = {'id': 6, 'number': 'PROP-00006', 'client': 'Acme Corp', 'subject': 'Website revamp', 'status': 'draft', 'total': 80000.0, 'valid_until': '2026-12-31'};
+  static const proposalJson = {
+    'id': 6,
+    'number': 'PROP-00006',
+    'client': 'Acme Corp',
+    'client_id': 1,
+    'subject': 'Website revamp',
+    'status': 'draft',
+    'total': 80000.0,
+    'valid_until': '2026-12-31',
+    'items': [
+      {'description': 'Design work', 'qty': 1.0, 'rate': 5000.0, 'amount': 5000.0},
+    ],
+  };
+
+  final List<Map<String, dynamic>> proposals = [Map.of(proposalJson)];
+  Map<String, dynamic>? lastProposalCreate;
+  Map<String, dynamic>? lastProposalUpdate;
 
   static const productJson = {'id': 8, 'name': 'Managed hosting', 'sku': 'HOST-1', 'rate': 2500.0, 'tax_rate': 18.0, 'hsn_code': '9983', 'unit': 'NOS', 'status': 'active'};
 
@@ -174,8 +190,11 @@ class FakeCore implements CoreApi {
       return CoreResult.ok(expenses.firstWhere((row) => row['id'] == id, orElse: () => expenses.first));
     }
     if (path.startsWith('api/v1/expenses')) return CoreResult.ok(_page(expenses));
-    if (path.startsWith('api/v1/proposals/')) return const CoreResult.ok(proposalJson);
-    if (path.startsWith('api/v1/proposals')) return CoreResult.ok(_page([proposalJson]));
+    if (path.startsWith('api/v1/proposals/')) {
+      final id = int.tryParse(path.split('/').last) ?? 0;
+      return CoreResult.ok(proposals.firstWhere((row) => row['id'] == id, orElse: () => proposals.first));
+    }
+    if (path.startsWith('api/v1/proposals')) return CoreResult.ok(_page(proposals));
     if (path.startsWith('api/v1/products/')) return const CoreResult.ok(productJson);
     if (path.startsWith('api/v1/products')) return CoreResult.ok(_page([productJson]));
     return const CoreResult.ok({'data': [], 'meta': {'total': 0, 'current_page': 1, 'last_page': 1}});
@@ -213,6 +232,12 @@ class FakeCore implements CoreApi {
       lastInvoiceCreate = body;
       return CoreResult.ok(invoiceJson);
     }
+    if (path == 'api/v1/proposals') {
+      lastProposalCreate = body;
+      final row = {...proposalJson, 'id': 80, ...body};
+      proposals.add(row);
+      return CoreResult.ok(row);
+    }
     if (path == 'api/v1/payments') {
       return CoreResult.ok({...paymentJson, 'id': 9, 'amount': body['amount'] ?? 0});
     }
@@ -221,6 +246,13 @@ class FakeCore implements CoreApi {
 
   @override
   Future<CoreResult> put(String path, JsonMap body) async {
+    if (path.startsWith('api/v1/proposals/')) {
+      lastProposalUpdate = body;
+      final id = int.tryParse(path.split('/').last) ?? 0;
+      final row = proposals.firstWhere((row) => row['id'] == id, orElse: () => proposals.first);
+      row.addAll(body);
+      return CoreResult.ok(row);
+    }
     if (path.startsWith('api/v1/leads/')) {
       final id = int.tryParse(path.split('/').last) ?? 0;
       final row = leads.firstWhere((row) => row['id'] == id, orElse: () => leads.first);

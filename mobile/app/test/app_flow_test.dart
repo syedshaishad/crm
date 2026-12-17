@@ -245,4 +245,32 @@ void main() {
     expect(items.first['description'], 'Consulting');
     expect(items.first['rate'], 5000.0);
   });
+
+  testWidgets('a draft proposal can be edited with its items prefilled', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('More')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Proposals'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PROP-00006'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Edit proposal'));
+    await tester.pumpAndSettle();
+
+    // The existing line item comes back from the server into the form.
+    await tester.scrollUntilVisible(find.widgetWithText(TextFormField, 'Design work'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.widgetWithText(TextFormField, 'Design work'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Rate (₹)'), '6000');
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    final updated = core.lastProposalUpdate;
+    expect(updated, isNotNull);
+    expect((updated!['items'] as List).first['rate'], 6000.0);
+  });
 }

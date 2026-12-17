@@ -5,21 +5,40 @@ import 'app_scope.dart';
 import 'form_page.dart';
 import 'widgets.dart';
 
-/// New invoice with line items (the API creates it as a draft; send it from
-/// the invoice detail screen).
-class InvoiceFormScreen extends StatefulWidget {
-  const InvoiceFormScreen({super.key});
+/// Invoices and proposals share almost everything: client/project pickers,
+/// GST rate, discount, notes and dynamic line items. Proposals add terms, a
+/// validity date and draft editing; invoices are create-only over the API.
+enum DocKind { invoice, proposal }
+
+class DocumentFormScreen extends StatefulWidget {
+  final DocKind kind;
+
+  /// Proposal id when editing a draft (invoices have no update endpoint).
+  final int? id;
+
+  const DocumentFormScreen({super.key, required this.kind, this.id});
 
   @override
-  State<InvoiceFormScreen> createState() => _InvoiceFormScreenState();
+  State<DocumentFormScreen> createState() => _DocumentFormScreenState();
 }
 
 class _ItemRow {
-  final TextEditingController description = TextEditingController();
-  final TextEditingController qty = TextEditingController(text: '1');
-  final TextEditingController rate = TextEditingController();
+  final TextEditingController description;
+  final TextEditingController qty;
+  final TextEditingController rate;
+
+  _ItemRow({String description = '', String qty = '1', String rate = ''})
+      : description = TextEditingController(text: description),
+        qty = TextEditingController(text: qty),
+        rate = TextEditingController(text: rate);
 
   double get amount => (double.tryParse(qty.text) ?? 0) * (double.tryParse(rate.text) ?? 0);
+
+  JsonMap toJson() => {
+        'description': description.text.trim(),
+        'qty': double.tryParse(qty.text) ?? 0,
+        'rate': double.tryParse(rate.text) ?? 0,
+      };
 
   void dispose() {
     description.dispose();
@@ -28,15 +47,16 @@ class _ItemRow {
   }
 }
 
-class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
+class _DocumentFormScreenState extends State<DocumentFormScreen> {
   static const _gstRates = ['0', '5', '12', '18', '28'];
 
   final _formKey = GlobalKey<FormState>();
   final _discount = TextEditingController();
   final _notes = TextEditingController();
+  final _terms = TextEditingController();
   final _placeOfSupply = TextEditingController();
   final _issueDate = TextEditingController(text: DateTime.now().toIso8601String().substring(0, 10));
-  final _dueDate = TextEditingController();
+  final _secondDate = TextEditingController();
   final List<_ItemRow> _items = [_ItemRow()];
   List<Client> _clients = const [];
   List<Project> _projects = const [];
@@ -47,11 +67,18 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
   bool _busy = false;
   String? _error;
 
+  bool get _isProposal => widget.kind == DocKind.proposal;
+  bool get _editing => widget.id != null;
+  String get _path => _isProposal ? 'api/v1/proposals' : 'api/v1/invoices';
+  String get _noun => _isProposal ? 'proposal' : 'invoice';
+
   @override
   void initState() {
     super.initState();
-    _items.first.qty.addListener(_recalc);
-    _items.first.rate.addListener(_recalc);
+    for (final i in _items) {
+      i.qty.addListener(_recalc);
+      i.rate.addListener(_recalc);
+    }
     _init();
   }
 
@@ -60,7 +87,7 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
     for (final i in _items) {
       i.dispose();
     }
-    for (final c in [_discount, _notes, _placeOfSupply, _issueDate, _dueDate]) {
+    for (final c in [_discount, _notes, _terms, _placeOfSupply, _issueDate, _secondDate]) {
       c.dispose();
     }
     super.dispose();
@@ -78,6 +105,7 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
     final state = AppScope.read(context);
     final clientsRes = await state.get('api/v1/clients?per_page=100');
     final projectsRes = await state.get('api/v1/projects?per_page=100');
+    final docRes = _editing ? await state.get('$_path/${widget.id}') : null;
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -88,6 +116,40 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
       _clients = (((clientsRes.data as JsonMap?) ?? const {})['data'] as List? ?? const []).map((e) => Client.fromJson(e as JsonMap)).toList();
       if (projectsRes.ok) {
         _projects = (((projectsRes.data as JsonMap?) ?? const {})['data'] as List? ?? const []).map((e) => Project.fromJson(e as JsonMap)).toList();
+      }
+      if (docRes != null) {
+        if (!docRes.ok) {
+          _error = coreErrorMessage(docRes.error);
+          return;
+        }
+        final j = (docRes.data as JsonMap?) ?? const {};
+        _clientId = (j['client_id'] as num?)?.toInt();
+        _projectId = (j['project_id'] as num?)?.toInt();
+        _issueDate.text = '${j['issue_date'] ?? _issueDate.text}';
+        _secondDate.text = '${j[_isProposal ? 'valid_until' : 'due_date'] ?? ''}';
+        _gstRate = '${((j['gst_rate'] as num?)?.toInt() ?? 18)}';
+        _discount.text = j['discount'] == null ? '' : '${j['discount']}';
+        _notes.text = '${j['notes'] ?? ''}';
+        _terms.text = '${j['terms'] ?? ''}';
+        _placeOfSupply.text = '${j['place_of_supply'] ?? ''}';
+        final rows = (j['items'] as List? ?? const []);
+        if (rows.isNotEmpty) {
+          for (final i in _items) {
+            i.dispose();
+          }
+          _items.clear();
+          for (final raw in rows) {
+            final it = raw as JsonMap;
+            final row = _ItemRow(
+              description: '${it['description'] ?? ''}',
+              qty: '${it['qty'] ?? 1}',
+              rate: '${it['rate'] ?? ''}',
+            );
+            row.qty.addListener(_recalc);
+            row.rate.addListener(_recalc);
+            _items.add(row);
+          }
+        }
       }
     });
   }
@@ -119,21 +181,16 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
       'client_id': _clientId,
       'project_id': _projectId,
       'issue_date': _issueDate.text.trim(),
-      'due_date': fieldValue(_dueDate),
+      _isProposal ? 'valid_until' : 'due_date': fieldValue(_secondDate),
       'gst_rate': double.parse(_gstRate),
       'discount': double.tryParse(_discount.text.trim()) ?? 0,
       'notes': fieldValue(_notes),
       'place_of_supply': fieldValue(_placeOfSupply),
-      'items': [
-        for (final i in _items)
-          {
-            'description': i.description.text.trim(),
-            'qty': double.tryParse(i.qty.text) ?? 0,
-            'rate': double.tryParse(i.rate.text) ?? 0,
-          },
-      ],
+      if (_isProposal) 'terms': fieldValue(_terms),
+      'items': [for (final i in _items) i.toJson()],
     };
-    final res = await AppScope.read(context).post('api/v1/invoices', body);
+    final state = AppScope.read(context);
+    final res = _editing ? await state.put('$_path/${widget.id}', body) : await state.post(_path, body);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!res.ok) {
@@ -145,18 +202,19 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final title = _editing ? 'Edit $_noun' : 'New $_noun';
     if (_loading) {
-      return Scaffold(appBar: AppBar(title: const Text('New invoice')), body: const LoadingList());
+      return Scaffold(appBar: AppBar(title: Text(title)), body: const LoadingList());
     }
     if (_error != null) {
-      return Scaffold(appBar: AppBar(title: const Text('Invoice')), body: ErrorBanner(message: _error!, onRetry: _init));
+      return Scaffold(appBar: AppBar(title: Text(title)), body: ErrorBanner(message: _error!, onRetry: _init));
     }
     return FormPage(
-      title: 'New invoice',
+      title: title,
       formKey: _formKey,
       busy: _busy,
       onSave: _save,
-      saveLabel: 'Create invoice',
+      saveLabel: _editing ? 'Save changes' : 'Create $_noun',
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -181,7 +239,7 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
           ),
         ),
         DateField(label: 'Issue date', controller: _issueDate),
-        DateField(label: 'Due date', controller: _dueDate),
+        DateField(label: _isProposal ? 'Valid until' : 'Due date', controller: _secondDate),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: DropdownButtonFormField<String>(
@@ -194,6 +252,7 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
         LabeledField(label: 'Discount (₹)', controller: _discount),
         LabeledField(label: 'Place of supply', controller: _placeOfSupply),
         LabeledField(label: 'Notes', controller: _notes, multiline: true),
+        if (_isProposal) LabeledField(label: 'Terms', controller: _terms, multiline: true),
         const Padding(
           padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
           child: Text('Line items', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),

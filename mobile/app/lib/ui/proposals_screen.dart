@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
+import 'document_form.dart';
 import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
@@ -19,6 +20,7 @@ class ProposalsScreen extends StatelessWidget {
         filterParam: 'status',
         filterValues: const ['draft', 'sent', 'accepted', 'declined', 'expired', 'invoiced'],
         fromJson: Proposal.fromJson,
+        createForm: () => const DocumentFormScreen(kind: DocKind.proposal),
         tileBuilder: (context, p) => ListTile(
           title: Text(p.number, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(p.client ?? p.subject ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -59,6 +61,8 @@ class ProposalDetailScreen extends StatelessWidget {
               if (('${j['signed_at'] ?? ''}').isNotEmpty) DetailRow(label: 'Signed at', value: shortDate('${j['signed_at']}')),
             ],
           ),
+          if (actions.canWrite && status == 'draft')
+            EditRecordButton(label: 'Edit proposal', form: () => DocumentFormScreen(kind: DocKind.proposal, id: (j['id'] as num?)?.toInt()), reload: actions.reload),
           if (actions.canWrite && status == 'draft')
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
