@@ -17,6 +17,9 @@ class ApiList<T> extends StatefulWidget {
   final String emptyText;
   final int perPage;
 
+  /// Bump to force a reload (e.g. after a create form saves).
+  final int refreshToken;
+
   const ApiList({
     super.key,
     required this.path,
@@ -25,6 +28,7 @@ class ApiList<T> extends StatefulWidget {
     required this.emptyText,
     this.query = const {},
     this.perPage = 30,
+    this.refreshToken = 0,
   });
 
   @override
@@ -49,7 +53,7 @@ class _ApiListState<T> extends State<ApiList<T>> {
   @override
   void didUpdateWidget(covariant ApiList<T> old) {
     super.didUpdateWidget(old);
-    if (old.path != widget.path || !mapEquals(old.query, widget.query)) {
+    if (old.path != widget.path || !mapEquals(old.query, widget.query) || old.refreshToken != widget.refreshToken) {
       _load(reset: true);
     }
   }

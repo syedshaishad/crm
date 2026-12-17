@@ -149,4 +149,47 @@ void main() {
     expect(find.text('Mark sent'), findsNothing);
     expect(find.text('Record payment'), findsOneWidget);
   });
+
+  testWidgets('a client can be created from the Clients tab', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Clients')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('New client'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).first, 'NewCo');
+    await tester.tap(find.text('Create client'));
+    await tester.pumpAndSettle();
+
+    expect(core.clients.any((c) => c['name'] == 'NewCo'), isTrue);
+    // Title and subtitle both fall back to the name for a bare client.
+    expect(find.text('NewCo'), findsWidgets);
+  });
+
+  testWidgets('a lead can be edited from its detail screen', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('More')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leads'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Globex'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Edit lead'));
+    await tester.pumpAndSettle();
+
+    // Second field of the lead form is Company.
+    await tester.enterText(find.byType(TextFormField).at(1), 'Globex Updated');
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Globex Updated'), findsOneWidget);
+  });
 }

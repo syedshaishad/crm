@@ -56,6 +56,9 @@ class CoreBindings {
   late final Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>) post =
       _lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>), Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>)>('crm_post');
 
+  late final Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>) put =
+      _lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>), Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>)>('crm_put');
+
   late final void Function(Pointer<Utf8>) stringFree =
       _lib.lookupFunction<Void Function(Pointer<Utf8>), void Function(Pointer<Utf8>)>('crm_string_free');
 

@@ -160,13 +160,21 @@ impl Session {
     }
 
     pub fn post(&self, path: &str, body: &str) -> Result<Value, ApiError> {
-        let payload: Value = if body.trim().is_empty() {
-            Value::Object(Default::default())
-        } else {
-            serde_json::from_str(body).map_err(|_| ApiError::config("Invalid JSON payload."))?
-        };
+        let payload = parse_body(body)?;
         self.send(self.client.post(self.url(path)).json(&payload))
     }
+
+    pub fn put(&self, path: &str, body: &str) -> Result<Value, ApiError> {
+        let payload = parse_body(body)?;
+        self.send(self.client.put(self.url(path)).json(&payload))
+    }
+}
+
+fn parse_body(body: &str) -> Result<Value, ApiError> {
+    if body.trim().is_empty() {
+        return Ok(Value::Object(Default::default()));
+    }
+    serde_json::from_str(body).map_err(|_| ApiError::config("Invalid JSON payload."))
 }
 
 fn parse_response(res: Response) -> Result<Value, ApiError> {
@@ -250,6 +258,17 @@ mod tests {
         assert!(requests[0].contains("a@x.test"));
         // reqwest sends header names lowercase on HTTP/1.1.
         assert!(requests[1].to_lowercase().contains("authorization: bearer t-123"));
+    }
+
+    #[test]
+    fn put_sends_the_method_and_json_body() {
+        let (base, handle) = fake_server(vec![(200, r#"{"id":1,"name":"Renamed"}"#)]);
+        let s = test_session(&base);
+        let v = s.put("api/v1/clients/1", r#"{"name":"Renamed"}"#).unwrap();
+        assert_eq!(v["name"], "Renamed");
+        let requests = handle.join().unwrap();
+        assert!(requests[0].starts_with("PUT /api/v1/clients/1"));
+        assert!(requests[0].contains("Renamed"));
     }
 
     #[test]

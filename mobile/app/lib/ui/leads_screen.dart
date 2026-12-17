@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
+import 'lead_form.dart';
 import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
@@ -19,6 +20,7 @@ class LeadsScreen extends StatelessWidget {
         filterParam: 'stage',
         filterValues: const ['new', 'contacted', 'qualified', 'proposal', 'won', 'lost'],
         fromJson: Lead.fromJson,
+        createForm: () => const LeadFormScreen(),
         tileBuilder: (context, l) => ListTile(
           title: Text(l.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text([l.name, if ((l.city ?? '').isNotEmpty) l.city!].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -64,6 +66,18 @@ class LeadDetailScreen extends StatelessWidget {
               if (('${j['notes'] ?? ''}').isNotEmpty) DetailRow(label: 'Notes', value: '${j['notes']}'),
             ],
           ),
+          if (actions.canWrite)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => LeadFormScreen(leadId: leadId)));
+                  if (saved == true) await actions.reload();
+                },
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit lead'),
+              ),
+            ),
           if (actions.canWrite)
             SurfaceCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

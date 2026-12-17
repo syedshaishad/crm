@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import 'api_list.dart';
 import 'app_scope.dart';
+import 'task_form.dart';
 import 'widgets.dart';
 
 /// Task list with status chips; the detail screen can move the task forward.
@@ -137,7 +138,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     final canWrite = AppScope.of(context).user?.canFull('work') ?? false;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Task')),
+      appBar: AppBar(
+        title: const Text('Task'),
+        actions: [
+          if (canWrite)
+            IconButton(
+              tooltip: 'Edit task',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () async {
+                final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => TaskFormScreen(taskId: widget.taskId)));
+                if (saved == true) await _load();
+              },
+            ),
+        ],
+      ),
       body: _loading
           ? const LoadingList()
           : _error != null

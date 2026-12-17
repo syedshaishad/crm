@@ -18,6 +18,9 @@ class RegisterSpec<T> {
   final T Function(JsonMap) fromJson;
   final Widget Function(BuildContext, T) tileBuilder;
 
+  /// Pushed by the register's + button; the list reloads when it pops true.
+  final Widget Function()? createForm;
+
   const RegisterSpec({
     required this.title,
     required this.path,
@@ -27,6 +30,7 @@ class RegisterSpec<T> {
     this.searchHint = 'Search',
     this.filterParam = '',
     this.filterValues = const [],
+    this.createForm,
   });
 }
 
@@ -45,6 +49,7 @@ class _RegisterScreenState<T> extends State<RegisterScreen<T>> {
   Timer? _debounce;
   String _q = '';
   String _filter = '';
+  int _refresh = 0;
 
   @override
   void dispose() {
@@ -58,6 +63,15 @@ class _RegisterScreenState<T> extends State<RegisterScreen<T>> {
     final spec = widget.spec;
     return Scaffold(
       appBar: AppBar(title: Text(spec.title)),
+      floatingActionButton: spec.createForm == null
+          ? null
+          : FloatingActionButton(
+              onPressed: () async {
+                final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => spec.createForm!()));
+                if (saved == true && mounted) setState(() => _refresh++);
+              },
+              child: const Icon(Icons.add),
+            ),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -112,6 +126,7 @@ class _RegisterScreenState<T> extends State<RegisterScreen<T>> {
             fromJson: spec.fromJson,
             itemBuilder: spec.tileBuilder,
             emptyText: spec.emptyText,
+            refreshToken: _refresh,
           ),
         ),
       ]),

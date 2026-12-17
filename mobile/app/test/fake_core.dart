@@ -8,7 +8,14 @@ class FakeCore implements CoreApi {
   int loginCalls = 0;
   int getCalls = 0;
   String invoiceStatus = 'draft';
-  String leadStage = 'new';
+  final List<Map<String, dynamic>> leads = [
+    {..._leadBase, 'stage': 'new'},
+  ];
+  final List<Map<String, dynamic>> clients = [
+    Map.of(clientJson),
+  ];
+
+  String get leadStage => '${leads.first['stage']}';
 
   static const userJson = {
     'id': 1,
@@ -64,7 +71,7 @@ class FakeCore implements CoreApi {
     'assigned_to': 'Ada Lovelace',
   };
 
-  Map<String, dynamic> get leadJson => {..._leadBase, 'stage': leadStage};
+  Map<String, dynamic> get leadJson => leads.first;
 
   static const taskJson = {
     'id': 3,
@@ -116,15 +123,20 @@ class FakeCore implements CoreApi {
   Future<CoreResult> get(String path) async {
     getCalls++;
     if (path.startsWith('api/v1/clients/')) {
-      return CoreResult.ok({...clientJson, 'invoices': [invoiceJson]});
+      final id = int.tryParse(path.split('/').last) ?? 0;
+      final c = clients.firstWhere((row) => row['id'] == id, orElse: () => clients.first);
+      return CoreResult.ok({...c, 'invoices': [invoiceJson]});
     }
-    if (path.startsWith('api/v1/clients')) return CoreResult.ok(_page([clientJson]));
+    if (path.startsWith('api/v1/clients')) return CoreResult.ok(_page(clients));
     if (path.startsWith('api/v1/invoices/')) return CoreResult.ok(invoiceJson);
     if (path.startsWith('api/v1/invoices')) return CoreResult.ok(_page([invoiceJson]));
     if (path.startsWith('api/v1/tasks/')) return const CoreResult.ok(taskJson);
     if (path.startsWith('api/v1/tasks')) return CoreResult.ok(_page([taskJson]));
-    if (path.startsWith('api/v1/leads/')) return CoreResult.ok(leadJson);
-    if (path.startsWith('api/v1/leads')) return CoreResult.ok(_page([leadJson]));
+    if (path.startsWith('api/v1/leads/')) {
+      final id = int.tryParse(path.split('/').last) ?? 0;
+      return CoreResult.ok(leads.firstWhere((row) => row['id'] == id, orElse: () => leads.first));
+    }
+    if (path.startsWith('api/v1/leads')) return CoreResult.ok(_page(leads));
     if (path.startsWith('api/v1/projects/')) return const CoreResult.ok(projectJson);
     if (path.startsWith('api/v1/projects')) return CoreResult.ok(_page([projectJson]));
     if (path.startsWith('api/v1/payments/')) return const CoreResult.ok(paymentJson);
@@ -144,8 +156,18 @@ class FakeCore implements CoreApi {
       return CoreResult.ok({...taskJson, 'status': body['status'] ?? 'todo'});
     }
     if (path.startsWith('api/v1/leads/') && path.endsWith('/move')) {
-      leadStage = '${body['stage'] ?? leadStage}';
+      leads.first['stage'] = '${body['stage'] ?? leads.first['stage']}';
       return CoreResult.ok(leadJson);
+    }
+    if (path == 'api/v1/leads') {
+      final row = {..._leadBase, 'id': 50, ...body};
+      leads.add(row);
+      return CoreResult.ok(row);
+    }
+    if (path == 'api/v1/clients') {
+      final row = {...clientJson, 'id': 60, ...body};
+      clients.add(row);
+      return CoreResult.ok(row);
     }
     if (path.startsWith('api/v1/invoices/') && path.endsWith('/sent')) {
       invoiceStatus = 'sent';
@@ -153,6 +175,26 @@ class FakeCore implements CoreApi {
     }
     if (path == 'api/v1/payments') {
       return CoreResult.ok({...paymentJson, 'id': 9, 'amount': body['amount'] ?? 0});
+    }
+    return const CoreResult.ok({'ok': true});
+  }
+
+  @override
+  Future<CoreResult> put(String path, JsonMap body) async {
+    if (path.startsWith('api/v1/leads/')) {
+      final id = int.tryParse(path.split('/').last) ?? 0;
+      final row = leads.firstWhere((row) => row['id'] == id, orElse: () => leads.first);
+      row.addAll(body);
+      return CoreResult.ok(row);
+    }
+    if (path.startsWith('api/v1/clients/')) {
+      final id = int.tryParse(path.split('/').last) ?? 0;
+      final row = clients.firstWhere((row) => row['id'] == id, orElse: () => clients.first);
+      row.addAll(body);
+      return CoreResult.ok(row);
+    }
+    if (path.startsWith('api/v1/tasks/')) {
+      return CoreResult.ok({...taskJson, ...body});
     }
     return const CoreResult.ok({'ok': true});
   }

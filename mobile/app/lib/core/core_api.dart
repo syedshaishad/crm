@@ -42,6 +42,7 @@ abstract class CoreApi {
   Future<CoreResult> me();
   Future<CoreResult> get(String path);
   Future<CoreResult> post(String path, JsonMap body);
+  Future<CoreResult> put(String path, JsonMap body);
   Future<CoreResult> setToken(String token);
   Future<void> dispose();
 }

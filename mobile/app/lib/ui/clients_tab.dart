@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import 'api_list.dart';
 import 'app_scope.dart';
+import 'client_form.dart';
 import 'widgets.dart';
 
 /// Client register with server-side search.
@@ -19,6 +20,7 @@ class _ClientsTabState extends State<ClientsTab> {
   final _search = TextEditingController();
   Timer? _debounce;
   String _q = '';
+  int _refresh = 0;
 
   @override
   void dispose() {
@@ -32,33 +34,47 @@ class _ClientsTabState extends State<ClientsTab> {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        child: TextField(
-          controller: _search,
-          decoration: InputDecoration(
-            hintText: 'Search clients',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: _q.isEmpty
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () {
-                      _search.clear();
-                      setState(() => _q = '');
-                    },
-                  ),
+        child: Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _search,
+              decoration: InputDecoration(
+                hintText: 'Search clients',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _q.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          _search.clear();
+                          setState(() => _q = '');
+                        },
+                      ),
+              ),
+              onChanged: (v) {
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 350), () {
+                  if (mounted) setState(() => _q = v.trim());
+                });
+              },
+            ),
           ),
-          onChanged: (v) {
-            _debounce?.cancel();
-            _debounce = Timer(const Duration(milliseconds: 350), () {
-              if (mounted) setState(() => _q = v.trim());
-            });
-          },
-        ),
+          const SizedBox(width: 8),
+          IconButton.filledTonal(
+            tooltip: 'New client',
+            onPressed: () async {
+              final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const ClientFormScreen()));
+              if (saved == true && mounted) setState(() => _refresh++);
+            },
+            icon: const Icon(Icons.add),
+          ),
+        ]),
       ),
       Expanded(
         child: ApiList<Client>(
           path: 'api/v1/clients',
           query: {if (_q.isNotEmpty) 'q': _q},
+          refreshToken: _refresh,
           fromJson: Client.fromJson,
           emptyText: _q.isEmpty ? 'No clients yet' : 'No clients match “$_q”',
           itemBuilder: (context, c) => ListTile(
@@ -125,8 +141,22 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final c = _json.isEmpty ? widget.fallback : Client.fromJson(_json);
+    final canWrite = AppScope.of(context).user?.canFull('sales') ?? false;
     return Scaffold(
-      appBar: AppBar(title: Text(c?.displayName ?? 'Client')),
+      appBar: AppBar(
+        title: Text(c?.displayName ?? 'Client'),
+        actions: [
+          if (canWrite)
+            IconButton(
+              tooltip: 'Edit client',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () async {
+                final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ClientFormScreen(clientId: widget.clientId)));
+                if (saved == true) await _load();
+              },
+            ),
+        ],
+      ),
       body: _loading
           ? const LoadingList()
           : _error != null

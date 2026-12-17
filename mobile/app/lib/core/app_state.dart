@@ -96,6 +96,8 @@ class AppState extends ChangeNotifier {
 
   Future<CoreResult> post(String path, JsonMap body) async => _core?.post(path, body) ?? _notSignedIn();
 
+  Future<CoreResult> put(String path, JsonMap body) async => _core?.put(path, body) ?? _notSignedIn();
+
   static Future<CoreResult> _notSignedIn() async =>
       const CoreResult.fail(CoreError(kind: 'config', message: 'Not signed in.'));
 }

@@ -145,6 +145,12 @@ pub extern "C" fn crm_post(s: *mut Session, path: *const c_char, body_json: *con
     guard(|| envelope(with_session(s, |sess| sess.post(&read_c(path), &read_c(body_json)), Err(ApiError::config("Session is closed.")))))
 }
 
+/// PUT JSON to an API path (record updates); an empty body sends `{}`.
+#[no_mangle]
+pub extern "C" fn crm_put(s: *mut Session, path: *const c_char, body_json: *const c_char) -> *mut c_char {
+    guard(|| envelope(with_session(s, |sess| sess.put(&read_c(path), &read_c(body_json)), Err(ApiError::config("Session is closed.")))))
+}
+
 /// Free any string returned by this library.
 #[no_mangle]
 pub extern "C" fn crm_string_free(s: *mut c_char) {
