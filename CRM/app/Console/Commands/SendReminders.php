@@ -37,7 +37,7 @@ class SendReminders extends Command
         $yGot = (float) db_live('payments')->whereDate('paid_on', $yday)->sum('amount');
         $yCount = (int) db_live('payments')->whereDate('paid_on', $yday)->count();
         $dueToday = db_live('invoices')->whereNotIn('status', ['paid', 'cancelled', 'draft'])
-            ->whereDate('due_date', $today)->selectRaw('COUNT(*) c, COALESCE(SUM(total - paid_amount),0) b')->first();
+            ->whereDate('due_date', $today)->selectRaw('COUNT(*) c, COALESCE(SUM(total - paid_amount - COALESCE(writeoff_amount, 0)),0) b')->first();
         $lines[] = '• Yesterday: '.money($yGot).' collected ('.$yCount.' receipts) to start the day.';
         if (($dueToday->c ?? 0) > 0) {
             $lines[] = '• Due today: '.money(max(0, $dueToday->b)).' across '.$dueToday->c.' invoice(s) — chase before EOD.';
@@ -87,7 +87,7 @@ class SendReminders extends Command
             ->orderBy('due_date')->limit(20)->get(['number', 'client_id', 'total', 'paid_amount', 'due_date']);
         foreach ($overdue as $i) {
             $c = db_live('clients')->where('id', $i->client_id)->first();
-            $bal = max(0, (float) $i->total - (float) $i->paid_amount);
+            $bal = max(0, (float) $i->total - (float) $i->paid_amount - (float) ($i->writeoff_amount ?? 0));
             $lines[] = '• Overdue invoice '.$i->number.' — '.($c->company ?? $c->name ?? '').' owes '.money($bal).' (due '.d($i->due_date, 'j M Y').')';
         }
 

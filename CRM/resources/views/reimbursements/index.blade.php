@@ -6,7 +6,7 @@
 <div class="card ix-card">
 <div class="card-head"><h2>Expense claims</h2><span class="hint">approved ones join the next payroll</span></div>
 <form method="POST" action="{{ route('reimbursements.store') }}" class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px">@csrf
-@if($canAll)<div><label class="f">Who</label><select class="in" name="user_id" style="margin:0">@foreach(\App\Models\User::where('is_active',true)->orderBy('name')->get(['id','name']) as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>@endif
+@if($canAll)<div><label class="f">Who</label><select class="in" name="user_id" style="margin:0">@foreach($users as $u)<option value="{{ $u->id }}">{{ $u->name }}</option>@endforeach</select></div>@endif
 <div><label class="f">Spent on</label><input class="in" type="date" name="spent_on" value="{{ date('Y-m-d') }}" max="{{ date('Y-m-d') }}" style="margin:0" required></div>
 <div><label class="f">Amount (₹)</label><input class="in" type="number" step="0.01" min="1" name="amount" style="margin:0" required></div>
 <div style="flex:1;min-width:180px"><label class="f">What for? <span class="req">*</span></label><input class="in" name="reason" required maxlength="255" style="margin:0" placeholder="Fuel, courier, site food…"></div>

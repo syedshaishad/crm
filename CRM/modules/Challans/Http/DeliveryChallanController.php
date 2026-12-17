@@ -13,7 +13,8 @@ class DeliveryChallanController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('perm:billing');
+        // Challans sit in the Sales permission group in the nav/route map.
+        $this->middleware('perm:sales');
     }
 
     public function index(Request $r)
@@ -41,7 +42,7 @@ class DeliveryChallanController extends Controller
     public function create(Request $r)
     {
         $prefill = null;
-        if ($r->filled('invoice_id') && $inv = Invoice::with('items')->find($r->invoice_id)) {
+        if ($r->filled('invoice_id') && $inv = Invoice::with('items')->visibleTo(auth()->user())->find($r->invoice_id)) {
             $prefill = $inv;
         }
 
@@ -65,6 +66,7 @@ class DeliveryChallanController extends Controller
             'items.*.qty' => 'required|numeric|min:0.01', 'items.*.unit' => 'nullable|string|max:10',
             'items.*.rate' => 'nullable|numeric|min:0',
         ]);
+        $this->assertInvoiceVisible($data['invoice_id'] ?? null);
         $challan = DeliveryChallan::create([
             'number' => $this->nextNumber(), 'client_id' => $data['client_id'], 'invoice_id' => $data['invoice_id'] ?? null,
             'challan_date' => $data['challan_date'] ?? now()->toDateString(),
@@ -120,6 +122,7 @@ class DeliveryChallanController extends Controller
             'items_existing.*.rate' => 'nullable|numeric|min:0',
             'remove_items' => 'sometimes|array', 'remove_items.*' => 'integer',
         ]);
+        $this->assertInvoiceVisible($data['invoice_id'] ?? null);
         $challan->update([
             'client_id' => $data['client_id'], 'invoice_id' => $data['invoice_id'] ?? null,
             'challan_date' => $data['challan_date'] ?? $challan->challan_date,
@@ -157,6 +160,15 @@ class DeliveryChallanController extends Controller
         $challan->update(['status' => 'issued']);
 
         return back()->with('ok', 'Challan issued.');
+    }
+
+    protected function assertInvoiceVisible($invoiceId): void
+    {
+        if (! $invoiceId) {
+            return;
+        }
+        $inv = Invoice::find($invoiceId);
+        abort_unless($inv && $inv->isVisibleTo(auth()->user()), 403);
     }
 
     protected function nextNumber(): string

@@ -36,6 +36,17 @@ class DocumentController extends Controller
         }
         $docs = $q->paginate(perPage())->withQueryString();
 
+        // Projects in the tree need their client; load the project set
+        // (with client) once and attach it to the link models instead of
+        // one lazy load per project.
+        $allProjects = Project::with('client:id,name,company')->orderBy('name')->get(['id', 'name', 'client_id']);
+        $clientByProjectId = $allProjects->keyBy('id');
+        foreach ($docs as $dd) {
+            if ($dd->linkable instanceof Project) {
+                $dd->linkable->setRelation('client', $clientByProjectId[$dd->linkable->id] ?? null);
+            }
+        }
+
         // Organise the page as client → projects tree (+ unfiled).
         $tree = [];
         $general = [];
@@ -69,7 +80,6 @@ class DocumentController extends Controller
             $clientTotals[$c->id] = $t;
         }
         $activeClient = ($clientId !== '' && $clientId !== 'general') ? Client::with('projects:id,name,client_id')->find($clientId) : null;
-        $allProjects = Project::with('client:id,name,company')->orderBy('name')->get(['id', 'name', 'client_id']);
 
         return ($r->ajax() ? view('documents.explorer') : view('documents.index'))->with([
             'docs' => $docs, 'tree' => $tree, 'general' => $general,

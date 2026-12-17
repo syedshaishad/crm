@@ -372,7 +372,12 @@ class SettingsController extends Controller
             'statement' => ['company_name' => 'Your Company', 'client_name' => 'Priya Nair', 'billed' => 'INR 60,180.00', 'received' => 'INR 11,500.00', 'balance' => 'INR 48,680.00', 'rows' => "2026-08-27 · Invoice INV-00003 · +INR 60,180.00 · bal INR 60,180.00\n2026-09-07 · Payment PAY-00001 · −INR 10,000.00 · bal INR 50,180.00", 'paylinks' => 'Pay INV-00003: '.url('/invoices/view/sample-token')],
         ];
 
-        return view('settings.emails', ['s' => $s, 'defaults' => $defaults, 'samples' => $samples]);
+        // Outbox data is queried once here, not three times in the view.
+        $total = (int) DB::table('mail_logs')->count();
+        $lastMail = DB::table('mail_logs')->orderByDesc('id')->first();
+        $outboxRows = DB::table('mail_logs')->orderByDesc('id')->limit(25)->get();
+
+        return view('settings.emails', ['s' => $s, 'defaults' => $defaults, 'samples' => $samples, 'outboxTotal' => $total, 'lastMail' => $lastMail, 'outboxRows' => $outboxRows]);
     }
 
     public function emailsStore(Request $r, SettingStore $s)

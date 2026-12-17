@@ -244,7 +244,12 @@ class TaskController extends Controller
         foreach (Task::whereIn('id', $data['ids'])->get() as $task) {
             try {
                 if ($data['action'] === 'delete') $task->delete();
-                else $task->update(['status' => $data['status']]);
+                else {
+                    $wasDone = $task->status === 'done';
+                    $task->update(['status' => $data['status']]);
+                    // A bulk status flip to done also respawns recurring tasks.
+                    $this->maybeRecur($task, $wasDone);
+                }
                 $done++;
             } catch (\Throwable $e) {
                 $errors[] = $task->title.': failed';
@@ -327,18 +332,7 @@ class TaskController extends Controller
     /** Recurring tasks respawn on completion (weekly/monthly shift). */
     protected function maybeRecur(Task $task, bool $wasDone): void
     {
-        if ($wasDone || $task->status !== 'done' || ($task->recurs ?? 'none') === 'none') {
-            return;
-        }
-        $shift = $task->recurs === 'weekly' ? 7 : 30;
-        $next = $task->replicate(['handed_over_to', 'handover_note', 'handed_over_at', 'handed_over_by', 'public_token']);
-        $next->status = 'todo';
-        $next->due_date = $task->due_date ? $task->due_date->copy()->addDays($shift)->toDateString() : now()->addDays($shift)->toDateString();
-        $next->start_date = $task->start_date ? $task->start_date->copy()->addDays($shift)->toDateString() : null;
-        $next->save();
-        foreach ($task->checklist as $i => $c) {
-            $next->checklist()->create(['label' => $c->label, 'is_done' => false, 'position' => $c->position ?? $i]);
-        }
+        Task::maybeRecur($task, $wasDone);
     }
 
     /** This task waits on another (same project ideally, any task allowed). */
@@ -393,6 +387,7 @@ class TaskController extends Controller
     public function publicAccept(Request $r, string $token)
     {
         $task = Task::where('public_token', $token)->firstOrFail();
+        $wasDone = $task->status === 'done';
         if ($task->handed_over_at) {
             return back()->withErrors(['task' => 'Already signed off. Thank you!']);
         }
@@ -401,6 +396,8 @@ class TaskController extends Controller
             'handed_over_to' => $data['handed_over_to'], 'handover_note' => $data['handover_note'] ?? null,
             'handed_over_at' => now(), 'status' => 'done',
         ]);
+        // Client signature closes the task too — recurring tasks respawn.
+        $this->maybeRecur($task, $wasDone);
         activity('task-handover', $task, 'Task signed off by client: '.$data['handed_over_to']);
 
         return back()->with('ok', 'Signed off — thank you!');
@@ -450,10 +447,13 @@ class TaskController extends Controller
         if (! $task->hasPhoto()) {
             return back()->withErrors(['handover' => 'Attach at least one site photo before handover.'])->withInput();
         }
+        $wasDone = $task->status === 'done';
         $task->update([
             'handed_over_to' => $data['handed_over_to'], 'handover_note' => $data['handover_note'] ?? null,
             'handed_over_at' => now(), 'handed_over_by' => auth()->id(), 'status' => 'done',
         ]);
+        // Client handover closes the task too — recurring tasks respawn.
+        $this->maybeRecur($task, $wasDone);
         activity('task-handover', $task, 'Task handed over to '.$data['handed_over_to']);
 
         return back()->with('ok', 'Handed over to '.$data['handed_over_to'].' — signed and closed.');

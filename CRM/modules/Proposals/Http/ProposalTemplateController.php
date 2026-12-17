@@ -18,12 +18,18 @@ class ProposalTemplateController extends Controller
 
     public function index()
     {
-        return view('proposals.templates', ['templates' => ProposalTemplate::orderBy('name')->get()]);
+        return view('proposals.templates', [
+            'templates' => ProposalTemplate::orderBy('name')->get(),
+            'clients' => \Modules\Clients\Client::orderBy('name')->get(['id', 'name', 'company']),
+        ]);
     }
 
     /** Save any proposal's full content as a reusable starter. */
     public function saveAs(Request $r, Proposal $proposal)
     {
+        if (! $proposal->isVisibleTo(auth()->user())) {
+            abort(403);
+        }
         $data = $r->validate(['name' => 'required|string|max:120']);
         $clean = fn ($v) => is_string($v) ? mb_convert_encoding($v, 'UTF-8', 'UTF-8') : $v;
         ProposalTemplate::create([

@@ -58,47 +58,70 @@ class ProjectController extends Controller
      */
     public function billTime(Request $r, Project $project)
     {
-        $project->load('client');
-        $entries = $project->unbilledTime();
-        if ($entries->isEmpty()) {
-            return back()->withErrors(['billing' => 'No unbilled time on this project.']);
-        }
+        // Creating invoices needs real billing write access, not just work access.
+        abort_unless(user_can('billing', 'full'), 403, 'Billing access is required to bill time.');
+
         $data = $r->validate(['gst_rate' => 'nullable|numeric|min:0|max:28']);
         $s = app(SettingStore::class);
-        $inv = Invoice::create([
-            'number' => NextNumber::take($s->get('invoice.prefix', 'INV-'), 'invoices'),
-            'client_id' => $project->client_id, 'project_id' => $project->id,
-            'issue_date' => now()->toDateString(),
-            'due_date' => now()->addDays((int) $s->get('invoice.due_days', 7))->toDateString(),
-            'status' => 'draft', 'gst_rate' => $data['gst_rate'] ?? (float) $s->get('tax.default_gst_rate', 18),
-            'place_of_supply' => $project->client->state ?? $s->get('company.state', ''),
-            'notes' => 'Billed time on '.$project->name.'.',
-            'currency' => $project->client->currency ?? 'INR',
-            'exchange_rate' => 1,
-            'public_token' => Str::random(32), 'created_by' => auth()->id(),
-        ]);
-        foreach ($entries->groupBy('task_id') as $taskId => $rows) {
-            $task = $rows->first()->task;
-            $mins = (int) $rows->sum('minutes');
-            if ($mins < 1 || ! $task) {
-                continue;
+        // Lock the project, then atomically claim each time entry so two
+        // concurrent billing runs can never bill the same minutes twice.
+        $result = DB::transaction(function () use ($project, $data, $s) {
+            $locked = Project::whereKey($project->id)->lockForUpdate()->first();
+            if (! $locked) {
+                return ['error' => 'Project no longer exists.'];
             }
-            $hours = round($mins / 60, 2);
-            $line = $inv->items()->create([
-                'description' => $task->title.' — '.\Modules\Tasks\TaskTime::fmt($mins).' ('.$rows->count().' entries)',
-                'qty' => $hours, 'unit' => 'HRS', 'rate' => $task->rate(),
-                'tax_rate' => null, 'amount' => round($hours * $task->rate(), 2),
+            $locked->load('client');
+            $entries = $locked->unbilledTime();
+            if ($entries->isEmpty()) {
+                return ['error' => 'No unbilled time on this project.'];
+            }
+            $inv = Invoice::create([
+                'number' => NextNumber::take($s->get('invoice.prefix', 'INV-'), 'invoices'),
+                'client_id' => $locked->client_id, 'project_id' => $locked->id,
+                'issue_date' => now()->toDateString(),
+                'due_date' => now()->addDays((int) $s->get('invoice.due_days', 7))->toDateString(),
+                'status' => 'draft', 'gst_rate' => $data['gst_rate'] ?? (float) $s->get('tax.default_gst_rate', 18),
+                'place_of_supply' => $locked->client->state ?? $s->get('company.state', ''),
+                'notes' => 'Billed time on '.$locked->name.'.',
+                'currency' => $locked->client->currency ?? 'INR',
+                'exchange_rate' => 1,
+                'public_token' => Str::random(32), 'created_by' => auth()->id(),
             ]);
-            TaskTime::whereIn('id', $rows->pluck('id'))->update(['invoice_id' => $inv->id]);
-        }
-        if ($inv->items()->count() === 0) {
-            $inv->delete();
+            $claimedTotal = 0;
+            foreach ($entries->groupBy('task_id') as $taskId => $rows) {
+                $task = $rows->first()->task;
+                $mins = (int) $rows->sum('minutes');
+                if ($mins < 1 || ! $task) {
+                    continue;
+                }
+                $claimed = TaskTime::whereIn('id', $rows->pluck('id'))->whereNull('invoice_id')->update(['invoice_id' => $inv->id]);
+                if ($claimed !== $rows->count()) {
+                    throw new \RuntimeException('Some time entries were billed by another run — refresh and try again.');
+                }
+                $claimedTotal += $claimed;
+                // Price from exact minutes (not rounded hours) so long and short
+                // entries never drift by rounding.
+                $amount = round(($mins / 60) * (float) $task->rate(), 2);
+                $inv->items()->create([
+                    'description' => $task->title.' — '.TaskTime::fmt($mins).' ('.$rows->count().' entries)',
+                    'qty' => round($mins / 60, 4), 'unit' => 'HRS', 'rate' => $task->rate(),
+                    'tax_rate' => null, 'amount' => $amount,
+                ]);
+            }
+            if ($inv->items()->count() === 0) {
+                $inv->delete();
 
-            return back()->withErrors(['billing' => 'Nothing billable — entries below a minute are skipped.']);
-        }
-        $inv->recalc();
+                return ['error' => 'Nothing billable — entries below a minute are skipped.'];
+            }
+            $inv->recalc();
 
-        return redirect()->route('invoices.show', $inv)->with('ok', 'Draft invoice from '.$entries->count().' time entries. Review and send.');
+            return ['invoice' => $inv, 'entries' => $claimedTotal];
+        });
+        if (isset($result['error'])) {
+            return back()->withErrors(['billing' => $result['error']]);
+        }
+
+        return redirect()->route('invoices.show', $result['invoice'])->with('ok', 'Draft invoice from '.$result['entries'].' time entries. Review and send.');
     }
 
     public function create()

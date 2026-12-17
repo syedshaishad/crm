@@ -10,7 +10,7 @@ class ReportScheduleController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('perm:billing');
+        $this->middleware('perm:reports');
     }
 
     public function index()

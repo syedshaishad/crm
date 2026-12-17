@@ -7,6 +7,12 @@ use Illuminate\Http\Request;
 
 class ApiTokenController extends Controller
 {
+    public function __construct()
+    {
+        // Tokens and webhooks control machine access to the whole install.
+        $this->middleware('admin');
+    }
+
     public function index()
     {
         return view('settings.api', [

@@ -451,15 +451,24 @@ Route::get('files/{path}', function (Request $r, string $path) {
     if (! Storage::disk('local')->exists($path)) {
         abort(404);
     }
-    if (! auth()->check()) {
-        $token = (string) $r->query('token', '');
-        $owns = $token !== '' && (
-            \Modules\Documents\Document::where('sign_token', $token)
-                ->where(fn ($q) => $q->where('path', $path)->orWhere('signature_path', $path))->exists()
-            || \Modules\Proposals\Proposal::where('sign_token', $token)
-                ->where(fn ($q) => $q->where('signature_path', $path)->orWhere('cover_path', $path))->exists()
-        );
-        abort_unless($owns, 403);
+    $token = (string) $r->query('token', '');
+    $ownsToken = $token !== '' && (
+        \Modules\Documents\Document::withTrashed()->where('sign_token', $token)
+            ->where(fn ($q) => $q->where('path', $path)->orWhere('signature_path', $path))->exists()
+        || \Modules\Proposals\Proposal::withTrashed()->where('sign_token', $token)
+            ->where(fn ($q) => $q->where('signature_path', $path)->orWhere('cover_path', $path))->exists()
+    );
+    if (! $ownsToken) {
+        if (! auth()->check()) {
+            abort(403);
+        }
+        // Staff must be allowed into the module that owns the file.
+        $user = auth()->user();
+        $allowed = (\Modules\Documents\Document::withTrashed()->where(fn ($q) => $q->where('path', $path)->orWhere('signature_path', $path))->exists() && user_can('documents', 'view', $user))
+            || (\Modules\Expenses\Expense::withTrashed()->where('receipt_path', $path)->exists() && user_can('billing', 'view', $user))
+            || (\Modules\Proposals\Proposal::withTrashed()->where(fn ($q) => $q->where('cover_path', $path)->orWhere('signature_path', $path))->exists() && user_can('sales', 'view', $user))
+            || (\Modules\Tasks\TaskComment::where('file_path', $path)->exists() && user_can('work', 'view', $user));
+        abort_unless($allowed, 403);
     }
 
     return Storage::disk('local')->response($path);

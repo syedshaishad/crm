@@ -5,9 +5,9 @@
 <x-page-header title="Skills" :crumb="'1 learning → 5 teaches others'" icon='<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-5.5 7-5.5s6.1 1.7 7 5.5"/>'/>
 <div class="card ix-card">
 <div class="card-head"><h2>Who knows what</h2><span class="hint">1 learning → 5 teaches others</span></div>
-<div class="tbl-scroll roomy"><table class="tbl"><tr><th>Skill</th>@foreach(\App\Models\User::where('is_active',true)->orderBy('name')->get(['id','name']) as $u)<th>{{ \Str::limit($u->name,14) }}</th>@endforeach</tr>
+<div class="tbl-scroll roomy"><table class="tbl"><tr><th>Skill</th>@foreach($users as $u)<th>{{ \Str::limit($u->name,14) }}</th>@endforeach</tr>
 @foreach($skills as $sk)<tr><td><b>{{ $sk->name }}</b> <form method="POST" action="{{ route('skills.destroy',$sk) }}" style="display:inline" data-confirm="Remove {{ $sk->name }}?">@csrf @method('DELETE')<button class="link-btn danger">×</button></form></td>
-@foreach(\App\Models\User::where('is_active',true)->orderBy('name')->get(['id','name']) as $u)
+@foreach($users as $u)
 @php $cell = ($matrix[$sk->id] ?? collect())->firstWhere('user_id', $u->id); @endphp
 <td>@if($cell)<span class="badge {{ $cell->level >= 4 ? 'b-green' : ($cell->level === 3 ? 'b-blue' : 'b-grey') }}" title="{{ \Modules\Work\UserSkill::levels()[$cell->level] ?? '' }}">{{ $cell->level }}/5</span>@if($cell->certified)<span class="hint"> ⚑@if($cell->cert_expires_on) {{ d($cell->cert_expires_on,'M Y') }}@endif</span>@endif @if($canAll)<form method="POST" action="{{ route('skills.unrate',$cell) }}" style="display:inline" data-confirm="Remove this rating?">@csrf @method('DELETE')<button class="link-btn danger">×</button></form>@endif @else<span class="hint">—</span>@endif</td>
 @endforeach</tr>@endforeach</table></div>

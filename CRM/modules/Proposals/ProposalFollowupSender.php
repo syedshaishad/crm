@@ -24,7 +24,7 @@ class ProposalFollowupSender
         if ($proposal->status !== 'sent') {
             return ['ok' => false, 'message' => 'Only open (sent) proposals can be followed up.'];
         }
-        if ($proposal->valid_until && $proposal->valid_until->isPast()) {
+        if ($proposal->pastValidity()) {
             return ['ok' => false, 'message' => 'This proposal has expired — send a fresh one instead.'];
         }
         try {

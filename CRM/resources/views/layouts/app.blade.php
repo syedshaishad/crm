@@ -168,8 +168,11 @@ foreach ($nav as $item) {
         </div>
         @php
           try {
-            $recentNotes = auth()->user()->notifications()->limit(5)->get();
-            $unreadCount = auth()->user()->unreadNotifications()->count();
+            // One query for the dropdown and the unread badge (used to be
+            // two: limit(5) plus a count over all rows).
+            $notes = auth()->user()->notifications()->orderByDesc('id')->get();
+            $unreadCount = $notes->filter(fn ($n) => $n->read_at === null)->count();
+            $recentNotes = $notes->take(5);
           } catch (\Throwable $e) { $recentNotes = collect(); $unreadCount = 0; }
         @endphp
         <div class="has-drop">

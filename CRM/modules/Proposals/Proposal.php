@@ -61,10 +61,19 @@ class Proposal extends Model
         return ['price' => 'Price too high', 'budget' => 'No budget', 'timing' => 'Bad timing', 'competitor' => 'Chose a competitor', 'features' => 'Missing features', 'ghosted' => 'Went silent', 'other' => 'Other'];
     }
 
+    /**
+     * A validity date is inclusive: a proposal valid "until 20 Dec" can still
+     * be signed all day on 20 Dec and only expires from the next day.
+     */
+    public function pastValidity(): bool
+    {
+        return $this->valid_until && $this->valid_until->toDateString() < now()->toDateString();
+    }
+
     /** Display status: a sent proposal past validity shows as expired. */
     public function displayStatus(): string
     {
-        if ($this->status === 'sent' && $this->valid_until && $this->valid_until->isPast()) {
+        if ($this->status === 'sent' && $this->pastValidity()) {
             return 'expired';
         }
 

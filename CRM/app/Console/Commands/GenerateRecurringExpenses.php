@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Modules\Core\Numbering\NextNumber;
 use Modules\Expenses\Expense;
 use Modules\Expenses\RecurringExpenseProfile;
 use Modules\Settings\SettingStore;
@@ -32,10 +33,9 @@ class GenerateRecurringExpenses extends Command
 
                 continue;
             }
-            $en = (Expense::withTrashed()->max('id') ?? 0) + 1 + $n;
+            $number = NextNumber::take($prefix, 'expenses');
             Expense::create([
-                'number' => $prefix.str_pad((string) $en, 5, '0', STR_PAD_LEFT),
-                'title' => $p->title, 'category' => $p->category ?? 'general', 'amount' => $p->amount,
+                'number' => $number, 'title' => $p->title, 'category' => $p->category ?? 'general', 'amount' => $p->amount,
                 'spent_on' => now()->toDateString(), 'vendor' => $p->vendor, 'method' => $p->method,
                 'project_id' => $p->project_id,
                 'notes' => trim(($p->notes ? $p->notes."\n" : '').'Auto-generated recurring expense ('.$p->frequency.', '.now()->format('M Y').').'),

@@ -30,11 +30,12 @@ class ClientController extends Controller
         if ($r->filled('status')) {
             $q->where('status', $r->status);
         }
+        $invAgg = \db_live('invoices')->whereNotIn('status', ['cancelled'])->selectRaw('COALESCE(SUM(total - paid_amount - COALESCE(writeoff_amount, 0)), 0) as t')->first();
         $stats = [
             'total' => Client::count(),
             'active' => Client::where('status', 'active')->count(),
             'new_month' => Client::whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)->count(),
-            'outstanding' => max(0, (float) \db_live('invoices')->whereNotIn('status', ['cancelled'])->sum('total') - (float) \db_live('invoices')->whereNotIn('status', ['cancelled'])->sum('paid_amount')),
+            'outstanding' => max(0, (float) ($invAgg->t ?? 0)),
         ];
 
         return view('clients.index', ['clients' => $q->paginate(perPage())->withQueryString(), 'q' => $r->q, 'status' => $r->status, 'stats' => $stats]);
@@ -43,7 +44,11 @@ class ClientController extends Controller
     public function show(Client $client)
     {
         $client->load(['projects.tasks', 'projects.documents', 'invoices.payments', 'documents']);
-        $outstanding = max(0, $client->invoices->sum('total') - $client->invoices->sum('paid_amount'));
+        $outstanding = 0.0;
+        foreach ($client->invoices as $inv) {
+            $outstanding += (float) $inv->total - (float) $inv->paid_amount - (float) ($inv->writeoff_amount ?? 0);
+        }
+        $outstanding = max(0, $outstanding);
         $prices = ClientProductPrice::with('product')->where('client_id', $client->id)->orderBy('id')->get();
         $products = \Modules\Products\Product::active()->orderBy('name')->get(['id', 'name', 'rate']);
 
@@ -197,7 +202,7 @@ class ClientController extends Controller
                 'link' => $portal ? null : route('credits.show', $n),
             ];
         }
-        $tdsRows = \Illuminate\Support\Facades\DB::table('tds_entries')->leftJoin('invoices', 'invoices.id', '=', 'tds_entries.invoice_id')->where('tds_entries.client_id', $client->id)->where('tds_entries.kind', 'receivable')->orderBy('deducted_on')->orderBy('tds_entries.id')->get(['tds_entries.*', 'invoices.number as invoice']);
+        $tdsRows = \Illuminate\Support\Facades\DB::table('tds_entries')->leftJoin('invoices', 'invoices.id', '=', 'tds_entries.invoice_id')->where('tds_entries.client_id', $client->id)->where('tds_entries.kind', 'receivable')->whereNull('invoices.deleted_at')->orderBy('deducted_on')->orderBy('tds_entries.id')->get(['tds_entries.*', 'invoices.number as invoice']);
         foreach ($tdsRows as $t) {
             $entries[] = [
                 'sort' => $t->deducted_on.'/'.$t->id,

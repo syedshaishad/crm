@@ -29,6 +29,12 @@ class Invoice extends Model
         // Hard delete (never the soft Trash path): drop this invoice's TDS
         // rows so no orphaned claims linger in the register.
         static::forceDeleted(fn (Invoice $inv) => DB::table('tds_entries')->where('invoice_id', $inv->id)->delete());
+        // Soft delete/Trash: same cleanup — stock issued by this invoice and
+        // any up-front TDS claim must not survive a trashed invoice.
+        static::deleted(function (Invoice $inv) {
+            DB::table('tds_entries')->where('invoice_id', $inv->id)->delete();
+            \Modules\Products\StockEntry::where('reference', 'Invoice '.$inv->number)->delete();
+        });
         // Webhooks on status transitions (covers web, API and auto-send alike).
         static::updated(function (Invoice $inv) {
             if (! $inv->wasChanged('status')) {
@@ -147,23 +153,17 @@ class Invoice extends Model
 
     /**
      * Two-way stock sync, HSN-matched and idempotent. Sending (any live
-     * status) posts one out-entry per matched line; cancelling removes the
-     * auto entries again. Lines match only a single tracked product —
-     * shared service HSNs and ambiguous codes are skipped, never guessed.
+     * status) posts one out-entry per matched line; cancelling, reverting to
+     * draft or editing quantities replaces the auto entries so stock always
+     * reflects the invoice's current lines. Lines match only a single tracked
+     * product — shared service HSNs and ambiguous codes are skipped.
      */
     public function syncStock(): void
     {
         try {
             $ref = 'Invoice '.$this->number;
-            if ($this->status === 'cancelled') {
-                \Modules\Products\StockEntry::where('reference', $ref)->delete();
-
-                return;
-            }
+            \Modules\Products\StockEntry::where('reference', $ref)->delete();
             if (! in_array($this->status, ['sent', 'partial', 'paid', 'overdue'], true)) {
-                return;
-            }
-            if (\Modules\Products\StockEntry::where('reference', $ref)->exists()) {
                 return;
             }
             foreach ($this->items as $it) {

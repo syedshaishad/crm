@@ -102,10 +102,10 @@ class InvoiceController extends Controller
         // in INR at the snapshot rate — every report stays INR, always.
         $currency = strtoupper($data['currency'] ?? 'INR');
         $fx = $currency === 'INR' ? 1 : round((float) ($data['exchange_rate'] ?? 1), 6);
-// The invoice, its lines and the TDS entry persist as one unit: a TDS that
+        // The invoice, its lines and the TDS entry persist as one unit: a TDS that
         // cannot be booked must not leave a half-built draft behind for the user to
         // clean up — the form comes back with their input instead.
-        [$inv, $tdsErr] = DB::transaction(function () use ($data, $number, $currency, $fx, $r) {
+        $inv = DB::transaction(function () use ($data, $number, $currency, $fx, $r) {
             $inv = Invoice::create([
                 'number' => $number, 'client_id' => $data['client_id'], 'project_id' => $data['project_id'] ?? null,
                 'issue_date' => $data['issue_date'], 'due_date' => $data['due_date'] ?? null,
@@ -121,12 +121,12 @@ class InvoiceController extends Controller
                 $inv->items()->create(['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'qty' => $it['qty'], 'rate' => $rateInr, 'discount_percent' => $it['discount_percent'] ?? 0, 'amount' => round($it['qty'] * $rateInr, 2)]);
             }
             $inv->recalc();
+            if ($tdsErr = $this->saveInvoiceTds($inv, $r)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['tds' => $tdsErr]);
+            }
 
-            return [$inv, $this->saveInvoiceTds($inv, $r)];
+            return $inv;
         });
-        if ($tdsErr) {
-            return back()->withInput()->withErrors(['tds' => $tdsErr]);
-        }
 
         return redirect()->route('invoices.show', $inv)->with('ok', 'Invoice created.')->with('warn', credit_warn($inv->client));
     }
@@ -193,10 +193,11 @@ class InvoiceController extends Controller
             'status' => 'draft', 'gst_rate' => $invoice->gst_rate, 'notes' => $invoice->notes,
             'place_of_supply' => $invoice->place_of_supply, 'reverse_charge' => (bool) $invoice->reverse_charge,
             'discount' => $invoice->discount, 'public_token' => Str::random(32),
+            'currency' => $invoice->currency, 'exchange_rate' => $invoice->exchange_rate, 'eway_bill_no' => $invoice->eway_bill_no,
             'created_by' => auth()->id(), 'assigned_to' => $invoice->assigned_to,
         ]);
         foreach ($invoice->items as $it) {
-            $copy->items()->create(['description' => $it->description, 'hsn_code' => $it->hsn_code, 'unit' => $it->unit, 'tax_rate' => $it->tax_rate, 'qty' => $it->qty, 'rate' => $it->rate, 'amount' => $it->amount]);
+            $copy->items()->create(['description' => $it->description, 'hsn_code' => $it->hsn_code, 'unit' => $it->unit, 'tax_rate' => $it->tax_rate, 'qty' => $it->qty, 'rate' => $it->rate, 'discount_percent' => $it->discount_percent ?? 0, 'amount' => $it->amount]);
         }
         $copy->recalc();
 
@@ -306,29 +307,31 @@ class InvoiceController extends Controller
         // accepting them from the form fires a false invoice.paid webhook.
         $manualStatus = in_array($data['status'], ['draft', 'sent', 'overdue', 'cancelled'], true)
             ? $data['status'] : $invoice->status;
-        $invoice->update([
-            'client_id' => $data['client_id'], 'project_id' => $data['project_id'] ?? null,
-            'issue_date' => $data['issue_date'], 'due_date' => $data['due_date'] ?? null,
-            'gst_rate' => $data['gst_rate'], 'status' => $manualStatus, 'notes' => $data['notes'] ?? null,
-            'place_of_supply' => $data['place_of_supply'] ?? null, 'reverse_charge' => (bool) ($data['reverse_charge'] ?? false),
-            'discount' => round((float) ($data['discount'] ?? 0) * $fx, 2), 'eway_bill_no' => $data['eway_bill_no'] ?? null,
-            'currency' => $currency, 'exchange_rate' => $fx,
-            'assigned_to' => auth()->user()->canManageInvoices() ? $this->resolveAssignee($r, auth()->user(), $invoice->assigned_to) : $invoice->assigned_to,
-        ]);
-        sync_line_items(
-            fn () => $invoice->items(),
-            $data['items_existing'] ?? [],
-            $data['remove_items'] ?? [],
-            $data['items'] ?? [],
-            fn ($it) => ['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'qty' => $it['qty'], 'rate' => round((float) $it['rate'] * $fx, 2), 'discount_percent' => $it['discount_percent'] ?? 0, 'amount' => round($it['qty'] * round((float) $it['rate'] * $fx, 2), 2)]
-        );
-        // Re-sync totals and roll status to match what is actually paid
-        // (cancelled/draft stay as set above).
-        Payment::syncInvoice($invoice->id);
-        if ($tdsErr = $this->saveInvoiceTds($invoice->fresh(), $r)) {
-            return back()->withErrors(['tds' => $tdsErr])->withInput();
-        }
-        $invoice->fresh()->syncStock();
+        DB::transaction(function () use ($invoice, $data, $currency, $fx, $r, $manualStatus) {
+            $invoice->update([
+                'client_id' => $data['client_id'], 'project_id' => $data['project_id'] ?? null,
+                'issue_date' => $data['issue_date'], 'due_date' => $data['due_date'] ?? null,
+                'gst_rate' => $data['gst_rate'], 'status' => $manualStatus, 'notes' => $data['notes'] ?? null,
+                'place_of_supply' => $data['place_of_supply'] ?? null, 'reverse_charge' => (bool) ($data['reverse_charge'] ?? false),
+                'discount' => round((float) ($data['discount'] ?? 0) * $fx, 2), 'eway_bill_no' => $data['eway_bill_no'] ?? null,
+                'currency' => $currency, 'exchange_rate' => $fx,
+                'assigned_to' => auth()->user()->canManageInvoices() ? $this->resolveAssignee($r, auth()->user(), $invoice->assigned_to) : $invoice->assigned_to,
+            ]);
+            sync_line_items(
+                fn () => $invoice->items(),
+                $data['items_existing'] ?? [],
+                $data['remove_items'] ?? [],
+                $data['items'] ?? [],
+                fn ($it) => ['description' => $it['description'], 'hsn_code' => $it['hsn_code'] ?? null, 'unit' => $it['unit'] ?? 'NOS', 'tax_rate' => $it['tax_rate'] ?? null, 'qty' => $it['qty'], 'rate' => round((float) $it['rate'] * $fx, 2), 'discount_percent' => $it['discount_percent'] ?? 0, 'amount' => round($it['qty'] * round((float) $it['rate'] * $fx, 2), 2)]
+            );
+            // Re-sync totals and roll status to match what is actually paid
+            // (cancelled/draft stay as set above).
+            Payment::syncInvoice($invoice->id);
+            if ($tdsErr = $this->saveInvoiceTds($invoice->fresh(), $r)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['tds' => $tdsErr]);
+            }
+            $invoice->fresh()->syncStock();
+        });
 
         return redirect()->route('invoices.show', $invoice)->with('ok', 'Invoice updated.')->with('warn', credit_warn($invoice->client));
     }
@@ -340,19 +343,23 @@ class InvoiceController extends Controller
      */
     protected function saveInvoiceTds(Invoice $invoice, Request $r): ?string
     {
-        DB::table('tds_entries')->where('invoice_id', $invoice->id)->where('kind', 'receivable')->whereNull('payment_id')->delete();
         $amt = round((float) $r->input('tds_amount', 0), 2);
-        if (setting('tax.tds_enabled', '0') !== '1' || $amt <= 0 || ! $r->input('tds_section')) {
+        $enabled = setting('tax.tds_enabled', '0') === '1';
+        $section = trim((string) $r->input('tds_section', ''));
+        $total = round((float) $invoice->fresh()->total, 2);
+        // Validate BEFORE touching the existing up-front claim so a rejected
+        // edit never destroys the TDS row already booked.
+        if ($enabled && $amt > 0 && $section !== '' && $amt > $total + 0.001) {
+            return 'TDS of '.money($amt).' exceeds the invoice total of '.money($total).' — adjust it below.';
+        }
+        DB::table('tds_entries')->where('invoice_id', $invoice->id)->where('kind', 'receivable')->whereNull('payment_id')->delete();
+        if (! $enabled || $amt <= 0 || $section === '') {
             $invoice->recalc();
 
             return null;
         }
-        $total = round((float) $invoice->fresh()->total, 2);
-        if ($amt > $total + 0.001) {
-            return 'TDS of '.money($amt).' exceeds the invoice total of '.money($total).' — adjust it below.';
-        }
         $sections = tds_sections();
-        $code = strtoupper($r->input('tds_section'));
+        $code = strtoupper($section);
         DB::table('tds_entries')->insert([
             'kind' => 'receivable', 'invoice_id' => $invoice->id, 'payment_id' => null,
             'client_id' => $invoice->client_id, 'section' => $code,
@@ -560,10 +567,22 @@ class InvoiceController extends Controller
         return back()->with('ok', 'Wrote off '.money($bal).'. The invoice is closed.');
     }
 
+    protected function canManageRecurring(RecurringProfile $profile): bool
+    {
+        $u = auth()->user();
+
+        return $u && ($u->canManageInvoices() || (int) $profile->created_by === (int) $u->id);
+    }
+
     /** Recurring schedules: auto-generate draft invoices on a cadence. */
     public function recurringIndex()
     {
-        return view('invoices.recurring', ['profiles' => RecurringProfile::with(['client', 'project'])->orderByDesc('id')->paginate(perPage())]);
+        $q = RecurringProfile::with(['client', 'project'])->orderByDesc('id');
+        if (! auth()->user()->canManageInvoices()) {
+            $q->where('created_by', auth()->id());
+        }
+
+        return view('invoices.recurring', ['profiles' => $q->paginate(perPage())]);
     }
 
     /** Clone an invoice into a recurring schedule (first run date + cadence). */
@@ -605,6 +624,7 @@ class InvoiceController extends Controller
 
     public function recurringToggle(RecurringProfile $profile)
     {
+        abort_unless($this->canManageRecurring($profile), 403);
         $next = $profile->status === 'active' ? 'paused' : 'active';
         if ($profile->status === 'cancelled') {
             return back()->withErrors(['schedule' => 'Cancelled subscriptions stay closed — create a fresh one.']);
@@ -617,6 +637,7 @@ class InvoiceController extends Controller
     /** End a subscription for good (generated invoices are untouched). */
     public function recurringCancel(RecurringProfile $profile)
     {
+        abort_unless($this->canManageRecurring($profile), 403);
         $profile->update(['status' => 'cancelled', 'is_active' => false]);
 
         return back()->with('ok', 'Subscription cancelled — no more invoices will generate.');
@@ -624,6 +645,7 @@ class InvoiceController extends Controller
 
     public function recurringAutoSend(RecurringProfile $profile)
     {
+        abort_unless($this->canManageRecurring($profile), 403);
         $profile->update(['auto_send' => ! $profile->auto_send]);
 
         return back()->with('ok', $profile->auto_send ? 'Each run will now email the client.' : 'Runs stay as drafts — nothing sends itself.');
@@ -631,6 +653,7 @@ class InvoiceController extends Controller
 
     public function recurringDestroy(RecurringProfile $profile)
     {
+        abort_unless($this->canManageRecurring($profile), 403);
         $profile->delete();
 
         return back()->with('ok', 'Recurring schedule deleted.');

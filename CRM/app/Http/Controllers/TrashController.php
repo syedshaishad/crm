@@ -13,6 +13,7 @@ use Modules\Expiry\ExpiryDocument;
 use Modules\Billing\Asset;
 use Modules\Expenses\Expense;
 use Modules\Invoices\Invoice;
+use Modules\Invoices\CreditNote;
 use Modules\Leads\Lead;
 use Modules\Payments\Payment;
 use Modules\Petty\PettyEntry;
@@ -56,6 +57,7 @@ class TrashController extends Controller
         'asset' => [Asset::class, 'Assets'],
         'lead' => [Lead::class, 'Leads'],
         'proposal' => [Proposal::class, 'Proposals'],
+        'credit' => [CreditNote::class, 'Credit notes'],
         'product' => [Product::class, 'Products'],
         'user' => [User::class, 'Users'],
     ];

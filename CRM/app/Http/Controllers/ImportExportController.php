@@ -43,14 +43,29 @@ class ImportExportController extends Controller
         if ($type === 'clients' && ! auth()->user()->isAdmin()) {
             abort(403, 'Administrators only.');
         }
+        $dataModule = self::typeModule($type);
+        if ($dataModule && ! user_can($dataModule, 'view')) {
+            abort(403, 'You do not have access to export that data.');
+        }
         $module = app(\Modules\Licensing\LicenseManager::class)->moduleForRoute($type);
         if ($module && ! module_enabled($module)) {
             abort(404);
         }
-        $rows = $this->rowsFor($type);
+        $rows = $this->rowsFor($type, auth()->user());
         $file = $type.'-export-'.now()->format('Y-m-d').'.csv';
 
         return csv_response($file, $rows, $this->headersFor($type));
+    }
+
+    /** Permission group each export type belongs to. */
+    private static function typeModule(string $type): ?string
+    {
+        return match ($type) {
+            'clients', 'leads', 'proposals', 'products' => 'sales',
+            'invoices', 'payments', 'expenses' => 'billing',
+            'tasks', 'projects' => 'work',
+            default => null,
+        };
     }
 
     /** Feed types safe for automation (client PII stays out — use the app for that). */
@@ -70,6 +85,10 @@ class ImportExportController extends Controller
             abort(404);
         }
         abort_unless(in_array($type, self::feedTypes(), true), 404);
+        $module = app(\Modules\Licensing\LicenseManager::class)->moduleForRoute($type);
+        if ($module && ! module_visible($module)) {
+            abort(404);
+        }
         $rows = $this->rowsFor($type);
 
         return csv_response($type.'-live-'.now()->format('Y-m-d').'.csv', $rows, $this->headersFor($type));
@@ -78,6 +97,7 @@ class ImportExportController extends Controller
     /** Rotate the sync token (old feed URLs die immediately). */
     public function rotateFeed(SettingStore $s)
     {
+        abort_unless(auth()->user()?->isAdmin(), 403, 'Administrators only.');
         $token = Str::random(40);
         $s->set('sync.feed_token', $token, 'sync');
 
@@ -118,34 +138,50 @@ class ImportExportController extends Controller
         return back()->with('ok', $result['message'])->with('import_result', $result);
     }
 
-    private function rowsFor(string $type)
+    /**
+     * Raw rows for CSV. When a staff user is passed, invoice/payment/proposal
+     * rows are scoped to documents they own (managers/admins and the public
+     * feed token see everything, matching the app's own list screens).
+     */
+    private function rowsFor(string $type, $user = null)
     {
+        $uid = $user && ! $user->canManageInvoices() ? (int) $user->id : null;
+
         return match ($type) {
-            'clients' => DB::table('clients')->orderBy('name')->get([
+            'clients' => DB::table('clients')->whereNull('deleted_at')->orderBy('name')->get([
                 'name', 'company', 'email', 'phone', 'address', 'gstin', 'state', 'status',
             ]),
-            'leads' => DB::table('leads')->orderByDesc('id')->get([
+            'leads' => DB::table('leads')->whereNull('deleted_at')->orderByDesc('id')->get([
                 'name', 'company', 'email', 'phone', 'city', 'state', 'source', 'stage', 'value',
             ]),
-            'invoices' => DB::table('invoices')->join('clients', 'clients.id', '=', 'invoices.client_id')->orderByDesc('invoices.id')->get([
-                'invoices.number', 'clients.name as client', 'invoices.issue_date', 'invoices.due_date', 'invoices.status', 'invoices.total', 'invoices.paid_amount', 'invoices.gst_rate',
-            ]),
-            'payments' => DB::table('payments')->join('clients', 'clients.id', '=', 'payments.client_id')->leftJoin('invoices', 'invoices.id', '=', 'payments.invoice_id')->orderByDesc('payments.id')->get([
-                'payments.number', 'clients.name as client', 'invoices.number as invoice', 'payments.method', 'payments.reference', 'payments.amount', 'payments.paid_on',
-            ]),
-            'expenses' => DB::table('expenses')->orderByDesc('id')->get([
+            'invoices' => DB::table('invoices')->join('clients', 'clients.id', '=', 'invoices.client_id')
+                ->whereNull('invoices.deleted_at')
+                ->when($uid, fn ($q) => $q->where(fn ($w) => $w->where('invoices.assigned_to', $uid)->orWhere('invoices.created_by', $uid)))
+                ->orderByDesc('invoices.id')->get([
+                    'invoices.number', 'clients.name as client', 'invoices.issue_date', 'invoices.due_date', 'invoices.status', 'invoices.total', 'invoices.paid_amount', 'invoices.gst_rate',
+                ]),
+            'payments' => DB::table('payments')->join('clients', 'clients.id', '=', 'payments.client_id')->leftJoin('invoices', 'invoices.id', '=', 'payments.invoice_id')
+                ->whereNull('payments.deleted_at')
+                ->when($uid, fn ($q) => $q->where(fn ($w) => $w->whereNull('payments.invoice_id')->orWhere('invoices.assigned_to', $uid)->orWhere('invoices.created_by', $uid)))
+                ->orderByDesc('payments.id')->get([
+                    'payments.number', 'clients.name as client', 'invoices.number as invoice', 'payments.method', 'payments.reference', 'payments.amount', 'payments.paid_on',
+                ]),
+            'expenses' => DB::table('expenses')->whereNull('deleted_at')->orderByDesc('id')->get([
                 'number', 'title', 'category', 'vendor', 'method', 'amount', 'spent_on', 'status',
             ]),
-            'tasks' => DB::table('tasks')->orderByDesc('id')->get([
+            'tasks' => DB::table('tasks')->whereNull('deleted_at')->orderByDesc('id')->get([
                 'title', 'status', 'priority', 'due_date',
             ]),
-            'projects' => DB::table('projects')->join('clients', 'clients.id', '=', 'projects.client_id')->orderByDesc('projects.id')->get([
+            'projects' => DB::table('projects')->join('clients', 'clients.id', '=', 'projects.client_id')->whereNull('projects.deleted_at')->orderByDesc('projects.id')->get([
                 'projects.name', 'clients.name as client', 'projects.status', 'projects.budget', 'projects.start_date', 'projects.due_date',
             ]),
-            'proposals' => DB::table('proposals')->join('clients', 'clients.id', '=', 'proposals.client_id')->orderByDesc('proposals.id')->get([
-                'proposals.number', 'clients.name as client', 'proposals.status', 'proposals.total', 'proposals.created_at',
-            ]),
-            'products' => DB::table('products')->orderBy('name')->get([
+            'proposals' => DB::table('proposals')->join('clients', 'clients.id', '=', 'proposals.client_id')
+                ->whereNull('proposals.deleted_at')
+                ->when($uid, fn ($q) => $q->where(fn ($w) => $w->where('proposals.assigned_to', $uid)->orWhere('proposals.created_by', $uid)))
+                ->orderByDesc('proposals.id')->get([
+                    'proposals.number', 'clients.name as client', 'proposals.status', 'proposals.total', 'proposals.created_at',
+                ]),
+            'products' => DB::table('products')->whereNull('deleted_at')->orderBy('name')->get([
                 'name', 'sku', 'description', 'rate', 'tax_rate', 'hsn_code', 'unit', 'status',
             ]),
         };

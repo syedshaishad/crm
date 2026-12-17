@@ -18,19 +18,26 @@ class RenewalService
     {
         $counts = ['amc' => 0, 'expiry' => 0, 'recurring' => 0];
 
-        foreach (AmcContract::whereNotNull('end_date')->get() as $c) {
+        $amcs = AmcContract::whereNotNull('end_date')->get();
+        $expiries = ExpiryDocument::whereNotNull('valid_to')->get();
+        $profiles = RecurringProfile::whereNotNull('next_run_on')->get();
+
+        foreach ($amcs as $c) {
             $this->upsert('amc', $c->id, $c->client_id, $c->title.' ('.$c->number.')', $c->end_date, $c->value);
             $counts['amc']++;
         }
-        foreach (ExpiryDocument::whereNotNull('valid_to')->get() as $d) {
+        foreach ($expiries as $d) {
             $this->upsert('expiry', $d->id, null, $d->title.' ('.$d->number.')', $d->valid_to, 0);
             $counts['expiry']++;
         }
-        foreach (RecurringProfile::whereNotNull('next_run_on')->get() as $p) {
+        // One client query for all recurring profiles, not one per row.
+        $clientIds = $profiles->pluck('client_id')->filter()->unique()->values();
+        $clients = $clientIds->isEmpty() ? collect() : Client::whereIn('client_id', $clientIds)->get()->keyBy('id');
+        foreach ($profiles as $p) {
             $amount = collect($p->items ?: [])->sum(function ($i) {
                 return (float) ($i['rate'] ?? 0) * (float) ($i['qty'] ?? 1);
             });
-            $client = Client::find($p->client_id);
+            $client = $clients[$p->client_id] ?? null;
             $this->upsert('recurring', $p->id, $p->client_id,
                 'Recurring '.$p->frequency.' · '.($client ? ($client->company ?: $client->name) : 'client #'.$p->client_id),
                 $p->next_run_on, $amount);
@@ -38,11 +45,18 @@ class RenewalService
         }
 
         // A source that was trashed/removed must not leave a live renewal.
-        Renewal::where('status', 'upcoming')->get()->each(function ($r) {
-            $exists = $r->source_type === 'amc' ? AmcContract::whereKey($r->source_id)->exists()
-                : ($r->source_type === 'expiry' ? ExpiryDocument::whereKey($r->source_id)->exists()
-                : RecurringProfile::whereKey($r->source_id)->exists());
-            if (! $exists) $r->delete();
+        $liveIds = [];
+        foreach ($amcs as $c) {
+            $liveIds['amc'][$c->id] = true;
+        }
+        foreach ($expiries as $d) {
+            $liveIds['expiry'][$d->id] = true;
+        }
+        foreach ($profiles as $p) {
+            $liveIds['recurring'][$p->id] = true;
+        }
+        Renewal::where('status', 'upcoming')->get()->each(function ($r) use ($liveIds) {
+            if (empty($liveIds[$r->source_type][$r->source_id] ?? false)) $r->delete();
         });
 
         return $counts;

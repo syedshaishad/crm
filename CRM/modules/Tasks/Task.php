@@ -96,6 +96,41 @@ class Task extends Model
         return (float) setting('projects.hourly_rate', 0);
     }
 
+    /**
+     * Recurring tasks respawn on completion (weekly/monthly shift, with no
+     * calendar overflow). Shared by every path that can flip status to done:
+     * toggle, update, bulk, handover and the public accept. $wasDone means
+     * the task was already done, so reopening must not respawn again.
+     */
+    public static function maybeRecur(Task $task, bool $wasDone): void
+    {
+        if ($wasDone || $task->status !== 'done' || ($task->recurs ?? 'none') === 'none') {
+            return;
+        }
+        $next = $task->replicate(['handed_over_to', 'handover_note', 'handed_over_at', 'handed_over_by', 'public_token']);
+        $next->status = 'todo';
+        if ($task->due_date) {
+            $due = $task->due_date->copy()->addDays($task->recurs === 'weekly' ? 7 : 0);
+            if ($task->recurs !== 'weekly') {
+                $due = $due->addMonthNoOverflow();
+            }
+            $next->due_date = $due->toDateString();
+        } else {
+            $next->due_date = $task->recurs === 'weekly' ? now()->addDays(7)->toDateString() : now()->addMonthNoOverflow()->toDateString();
+        }
+        if ($task->start_date) {
+            $start = $task->start_date->copy()->addDays($task->recurs === 'weekly' ? 7 : 0);
+            if ($task->recurs !== 'weekly') {
+                $start = $start->addMonthNoOverflow();
+            }
+            $next->start_date = $start->toDateString();
+        }
+        $next->save();
+        foreach ($task->checklist as $i => $c) {
+            $next->checklist()->create(['label' => $c->label, 'is_done' => false, 'position' => $c->position ?? $i]);
+        }
+    }
+
     public function minutesWorked(): int
     {
         if ($this->relationLoaded('times')) {

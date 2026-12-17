@@ -14,7 +14,7 @@ class ExitController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('perm:billing');
+        $this->middleware('perm:work');
     }
 
     /** Exit records are management data — managers only. */

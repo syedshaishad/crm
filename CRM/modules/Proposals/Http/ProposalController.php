@@ -307,7 +307,7 @@ class ProposalController extends Controller
         if ($proposal->status !== 'sent') {
             return back()->withErrors(['proposal' => 'This proposal is no longer open for signing.']);
         }
-        if ($proposal->valid_until && $proposal->valid_until->isPast()) {
+        if ($proposal->pastValidity()) {
             $proposal->update(['status' => 'expired']);
 
             return back()->withErrors(['proposal' => 'This proposal has expired. Ask us for a fresh one.']);
@@ -442,7 +442,7 @@ class ProposalController extends Controller
             }
         }
         $proposal->load(['items', 'client']);
-        $options = Proposal::with('client')->orderByDesc('id')->limit(100)->get(['id', 'number', 'client_id', 'status', 'total']);
+        $options = Proposal::visibleTo(auth()->user())->with('client')->orderByDesc('id')->limit(100)->get(['id', 'number', 'client_id', 'status', 'total']);
 
         return view('proposals.compare', compact('proposal', 'other', 'options'));
     }
@@ -453,32 +453,48 @@ class ProposalController extends Controller
         if (! $this->canView($proposal)) {
             abort(403);
         }
-        if (! in_array($proposal->status, ['accepted', 'invoiced'], true)) {
-            return back()->withErrors(['proposal' => 'Only accepted proposals start projects.']);
-        }
-        if ($proposal->project_id && $p = \Modules\Projects\Project::find($proposal->project_id)) {
-            return redirect()->route('projects.show', $p)->with('ok', 'Project already running — opened it.');
-        }
-        if (! trim((string) $proposal->scope)) {
-            return back()->withErrors(['scope' => 'Add a scope of work first — each line becomes a task.']);
-        }
-        $project = \Modules\Projects\Project::create([
-            'client_id' => $proposal->client_id, 'name' => $proposal->number.' — '.($proposal->client->company ?: $proposal->client->name),
-            'description' => trim(($proposal->results ? "Expected results:\n".$proposal->results."\n\n" : '').'From proposal '.$proposal->number.'.'),
-            'status' => 'in_progress', 'start_date' => now()->toDateString(), 'budget' => $proposal->total,
-        ]);
-        $n = 0;
-        foreach (preg_split('/\R/', (string) $proposal->scope) as $line) {
-            $line = trim(preg_replace('/^[\d\-\*\.\s\)\]]+/', '', trim($line)));
-            if ($line === '') {
-                continue;
+        // Serialise on the proposal row: two clicks must never spawn two
+        // projects/task sets for the same accepted proposal.
+        $result = DB::transaction(function () use ($proposal) {
+            $p = Proposal::with('client')->whereKey($proposal->id)->lockForUpdate()->first();
+            if (! $p) {
+                return ['error' => ['proposal' => 'Proposal no longer exists.']];
             }
-            \Modules\Tasks\Task::create(['project_id' => $project->id, 'client_id' => $proposal->client_id, 'assigned_to' => $proposal->assigned_to, 'title' => mb_substr($line, 0, 200), 'status' => 'todo', 'priority' => 'medium']);
-            $n++;
-        }
-        $proposal->update(['project_id' => $project->id]);
+            if (! in_array($p->status, ['accepted', 'invoiced'], true)) {
+                return ['error' => ['proposal' => 'Only accepted proposals start projects.']];
+            }
+            if ($p->project_id && $existing = \Modules\Projects\Project::find($p->project_id)) {
+                return ['existing' => $existing];
+            }
+            if (! trim((string) $p->scope)) {
+                return ['error' => ['scope' => 'Add a scope of work first — each line becomes a task.']];
+            }
+            $project = \Modules\Projects\Project::create([
+                'client_id' => $p->client_id, 'name' => $p->number.' — '.($p->client->company ?: $p->client->name),
+                'description' => trim(($p->results ? "Expected results:\n".$p->results."\n\n" : '').'From proposal '.$p->number.'.'),
+                'status' => 'in_progress', 'start_date' => now()->toDateString(), 'budget' => $p->total,
+            ]);
+            $n = 0;
+            foreach (preg_split('/\R/', (string) $p->scope) as $line) {
+                $line = trim(preg_replace('/^[\d\-\*\.\s\)\]]+/', '', trim($line)));
+                if ($line === '') {
+                    continue;
+                }
+                \Modules\Tasks\Task::create(['project_id' => $project->id, 'client_id' => $p->client_id, 'assigned_to' => $p->assigned_to, 'title' => mb_substr($line, 0, 200), 'status' => 'todo', 'priority' => 'medium']);
+                $n++;
+            }
+            $p->update(['project_id' => $project->id]);
 
-        return redirect()->route('projects.show', $project)->with('ok', 'Project started with '.$n.' tasks from scope.');
+            return ['project' => $project, 'lines' => $n];
+        });
+        if (isset($result['error'])) {
+            return back()->withErrors($result['error']);
+        }
+        if (isset($result['existing'])) {
+            return redirect()->route('projects.show', $result['existing'])->with('ok', 'Project already running — opened it.');
+        }
+
+        return redirect()->route('projects.show', $result['project'])->with('ok', 'Project started with '.$result['lines'].' tasks from scope.');
     }
 
     /** Duplicate any proposal as a fresh draft (new number, new signing link). */
@@ -514,49 +530,72 @@ class ProposalController extends Controller
         if (! $this->canView($proposal)) {
             abort(403);
         }
-        if ($proposal->converted_invoice_id && $inv = Invoice::find($proposal->converted_invoice_id)) {
-            return redirect()->route('invoices.show', $inv)->with('ok', 'Already converted — opened the invoice.');
-        }
-        if ($proposal->status !== 'accepted') {
-            return back()->withErrors(['proposal' => 'Only signed (accepted) proposals can be converted to an invoice.']);
-        }
-        $prefix = $s->get('invoice.prefix', 'INV-');
-        $number = NextNumber::take($prefix, 'invoices');
-        $inv = Invoice::create([
-            'number' => $number, 'client_id' => $proposal->client_id, 'project_id' => $proposal->project_id,
-            'issue_date' => now()->toDateString(), 'due_date' => now()->addDays((int) $s->get('invoice.due_days', 7))->toDateString(),
-            'status' => 'draft', 'gst_rate' => $proposal->gst_rate, 'notes' => trim(($proposal->notes ? $proposal->notes."\n" : '').'Converted from proposal '.$proposal->number.'.'),
-            'place_of_supply' => $proposal->place_of_supply, 'reverse_charge' => (bool) $proposal->reverse_charge,
-            'discount' => $proposal->discount,
-            'created_by' => auth()->id(), 'assigned_to' => $proposal->assigned_to,
-        ]);
-        foreach ($proposal->items as $it) {
-            $inv->items()->create(['description' => $it->description, 'hsn_code' => $it->hsn_code, 'unit' => $it->unit, 'tax_rate' => $it->tax_rate, 'qty' => $it->qty, 'rate' => $it->rate, 'discount_percent' => $it->discount_percent ?? 0, 'amount' => $it->amount]);
-        }
-        $inv->recalc();
-        // Monthly/yearly lines keep billing automatically: first cycle lives on
-        // this invoice, future cycles become recurring schedules from next period.
-        $schedules = [];
-        foreach (['monthly' => 'addMonthNoOverflow', 'yearly' => 'addYear'] as $cycle => $adder) {
-            $lines = $proposal->items->where('billing', $cycle)->values();
-            if ($lines->isEmpty()) {
-                continue;
+        // Lock the proposal so a double-submit cannot create two invoices or
+        // two sets of recurring schedules from the same accepted proposal.
+        $result = DB::transaction(function () use ($proposal, $s) {
+            $p = Proposal::with('items')->whereKey($proposal->id)->lockForUpdate()->first();
+            if (! $p) {
+                return ['error' => ['proposal' => 'Proposal no longer exists.']];
             }
-            $first = now()->$adder()->toDateString();
-            $profile = RecurringProfile::create([
-                'client_id' => $proposal->client_id, 'project_id' => $proposal->project_id,
-                'frequency' => $cycle, 'next_run_on' => $first, 'is_active' => true,
-                'gst_rate' => $proposal->gst_rate, 'discount' => 0,
-                'place_of_supply' => $proposal->place_of_supply,
-                'notes' => 'Auto-created from proposal '.$proposal->number.' ('.$cycle.' lines).',
-                'items' => $lines->map(fn ($it) => ['description' => $it->description, 'hsn_code' => $it->hsn_code, 'unit' => $it->unit, 'tax_rate' => $it->tax_rate, 'qty' => $it->qty, 'rate' => $it->rate])->all(),
-                'created_by' => auth()->id(),
-            ]);
-            $schedules[] = $cycle.' from '.$first;
-        }
-        $proposal->update(['converted_invoice_id' => $inv->id, 'status' => 'invoiced']);
+            if ($p->converted_invoice_id) {
+                $existing = Invoice::withTrashed()->find($p->converted_invoice_id);
+                if ($existing) {
+                    if ($existing->trashed()) {
+                        return ['error' => ['proposal' => 'The converted invoice is in Trash — restore it or review it instead of converting again.']];
+                    }
 
-        return redirect()->route('invoices.show', $inv)->with('ok', 'Proposal '.$proposal->number.' converted to invoice '.$inv->number.'.'.($schedules ? ' Recurring: '.implode(', ', $schedules).'.' : ''));
+                    return ['existing' => $existing];
+                }
+            }
+            if ($p->status !== 'accepted') {
+                return ['error' => ['proposal' => 'Only signed (accepted) proposals can be converted to an invoice.']];
+            }
+            $prefix = $s->get('invoice.prefix', 'INV-');
+            $number = NextNumber::take($prefix, 'invoices');
+            $inv = Invoice::create([
+                'number' => $number, 'client_id' => $p->client_id, 'project_id' => $p->project_id,
+                'issue_date' => now()->toDateString(), 'due_date' => now()->addDays((int) $s->get('invoice.due_days', 7))->toDateString(),
+                'status' => 'draft', 'gst_rate' => $p->gst_rate, 'notes' => trim(($p->notes ? $p->notes."\n" : '').'Converted from proposal '.$p->number.'.'),
+                'place_of_supply' => $p->place_of_supply, 'reverse_charge' => (bool) $p->reverse_charge,
+                'discount' => $p->discount,
+                'created_by' => auth()->id(), 'assigned_to' => $p->assigned_to,
+            ]);
+            foreach ($p->items as $it) {
+                $inv->items()->create(['description' => $it->description, 'hsn_code' => $it->hsn_code, 'unit' => $it->unit, 'tax_rate' => $it->tax_rate, 'qty' => $it->qty, 'rate' => $it->rate, 'discount_percent' => $it->discount_percent ?? 0, 'amount' => $it->amount]);
+            }
+            $inv->recalc();
+            // Monthly/yearly lines keep billing automatically: first cycle lives on
+            // this invoice, future cycles become recurring schedules from next period.
+            $schedules = [];
+            foreach (['monthly' => 'addMonthNoOverflow', 'yearly' => 'addYear'] as $cycle => $adder) {
+                $lines = $p->items->where('billing', $cycle)->values();
+                if ($lines->isEmpty()) {
+                    continue;
+                }
+                $first = now()->$adder()->toDateString();
+                RecurringProfile::create([
+                    'client_id' => $p->client_id, 'project_id' => $p->project_id,
+                    'frequency' => $cycle, 'next_run_on' => $first, 'is_active' => true,
+                    'gst_rate' => $p->gst_rate, 'discount' => 0,
+                    'place_of_supply' => $p->place_of_supply,
+                    'notes' => 'Auto-created from proposal '.$p->number.' ('.$cycle.' lines).',
+                    'items' => $lines->map(fn ($it) => ['description' => $it->description, 'hsn_code' => $it->hsn_code, 'unit' => $it->unit, 'tax_rate' => $it->tax_rate, 'qty' => $it->qty, 'rate' => $it->rate])->all(),
+                    'created_by' => auth()->id(),
+                ]);
+                $schedules[] = $cycle.' from '.$first;
+            }
+            $p->update(['converted_invoice_id' => $inv->id, 'status' => 'invoiced']);
+
+            return ['invoice' => $inv, 'schedules' => $schedules, 'number' => $p->number];
+        });
+        if (isset($result['error'])) {
+            return back()->withErrors($result['error']);
+        }
+        if (isset($result['existing'])) {
+            return redirect()->route('invoices.show', $result['existing'])->with('ok', 'Already converted — opened the invoice.');
+        }
+
+        return redirect()->route('invoices.show', $result['invoice'])->with('ok', 'Proposal '.$result['number'].' converted to invoice '.$result['invoice']->number.'.'.($result['schedules'] ? ' Recurring: '.implode(', ', $result['schedules']).'.' : ''));
     }
 }
 

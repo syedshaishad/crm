@@ -6,6 +6,40 @@
 
 ## Unreleased
 
+- Third audit pass (bugs, authorization and performance) with regression tests:
+  - **Authorization/ownership**: payments, credit notes and recurring invoice
+    profiles are scoped to the staff member who owns them (managers/admins
+    still see all); webhook and API-token pages are admin-only; activity log
+    and import/export exports follow module permissions; documents, expenses,
+    proposals and task files served through `files/{path}` now require the
+    owning module's permission for logged-in staff; exit, challan, report
+    schedule and project time-billing routes check the right module.
+  - **Server-side request forgery**: webhook URLs are validated (scheme, DNS,
+    private/loopback/link-local ranges) before save, ping or delivery, and the
+    ping response no longer reflects the remote body.
+  - **Money integrity**: invoice store/update and payment record/split/delete
+    run in transactions with row locks; a payment can't target another
+    client's invoice or a settled/cancelled one; split allocations can't exceed
+    the invoice balance; deleting a payment or an invoice cleans up its TDS
+    rows (and stock entries); cheque clearing validates the linked invoice,
+    trashes and caps the amount; expense TDS is validated and only kept on
+    approval; credit-note application locks note + invoice and checks the
+    client; proposal conversion re-fetches under a lock and refuses
+    already-converted proposals; time billing claims unbilled task time atomically
+    and prices exact minutes.
+  - **Recurring tasks**: respawn logic is centralized on the model and now also
+    fires from bulk updates, handover, public accept and the API, with
+    month-end dates clamping instead of overflowing.
+  - **Proposal validity** is inclusive on the last day everywhere (list, sign,
+    follow-up).
+  - **Performance**: grouped aggregates replace per-row queries on the team
+    page, renewals sync, staff loans, document explorer, notification bell and
+    the settings outbox; the product picker escapes catalog JSON; a fourth
+    index migration covers line-item FKs, TDS/stock/expiry, HR registers,
+    cheques, routes and log tables; credit notes are now soft-deletable and
+    restorable from Trash.
+  - 7 new feature tests (65 total / 263 assertions).
+
 - Quality pass over the whole app (two audit rounds, every finding fixed and verified):
   - Trash lists and restores AMC contracts, delivery challans and purchase orders,
     including their line items.

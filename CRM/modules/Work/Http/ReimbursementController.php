@@ -2,6 +2,7 @@
 
 namespace Modules\Work\Http;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Modules\Work\Reimbursement;
@@ -22,7 +23,7 @@ class ReimbursementController extends Controller
             $q->where('user_id', $me->id);
         }
 
-        return view('reimbursements.index', ['rows' => $q->paginate(perPage()), 'canAll' => $canAll]);
+        return view('reimbursements.index', ['rows' => $q->paginate(perPage()), 'canAll' => $canAll, 'users' => User::where('is_active', true)->orderBy('name')->get(['id', 'name'])]);
     }
 
     public function store(Request $r)

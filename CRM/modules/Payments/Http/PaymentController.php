@@ -28,7 +28,7 @@ class PaymentController extends Controller
     }
     public function index(Request $r)
     {
-        $q = Payment::with(['invoice', 'client'])->orderByDesc('id');
+        $q = Payment::with(['invoice', 'client'])->visibleTo(auth()->user())->orderByDesc('id');
         if ($r->filled('q')) {
             $s = '%'.$r->q.'%';
             $q->where(fn ($w) => $w->where('number', 'like', $s)->orWhere('reference', 'like', $s)->orWhereHas('client', fn ($c) => $c->where('name', 'like', $s)->orWhere('company', 'like', $s)));
@@ -37,7 +37,7 @@ class PaymentController extends Controller
             $q->where('method', $r->method);
         }
 
-        $base = Payment::query();
+        $base = Payment::visibleTo(auth()->user());
         $count = (clone $base)->count();
         $sum = (float) (clone $base)->sum('amount');
         $stats = [
@@ -55,6 +55,7 @@ class PaymentController extends Controller
     {
         // Don't open the form for invoices that need no money.
         if ($r->filled('invoice_id') && $inv = Invoice::find($r->invoice_id)) {
+            abort_unless($inv->isVisibleTo(auth()->user()), 403);
             if ($inv->status === 'cancelled' || $inv->balance() <= 0) {
                 return redirect()->route('invoices.show', $inv)->withErrors(['payment' => 'This invoice is fully paid — no more payments needed.']);
             }
@@ -62,7 +63,7 @@ class PaymentController extends Controller
 
         return view('payments.form', [
             'payment' => new Payment(['invoice_id' => $r->invoice_id, 'client_id' => $r->client_id]),
-            'invoices' => Invoice::orderByDesc('id')->get(), 'clients' => Client::orderBy('name')->get(),
+            'invoices' => Invoice::visibleTo(auth()->user())->orderByDesc('id')->get(), 'clients' => Client::orderBy('name')->get(),
             'razorpay_enabled' => config('razorpay.enabled'),
             'razorpay_key' => config('razorpay.key_id'),
         ]);
@@ -81,10 +82,22 @@ class PaymentController extends Controller
         ]);
         $tdsEnabled = setting('tax.tds_enabled', '0') === '1';
         $tds = round((float) ($data['tds_amount'] ?? 0), 2);
+        $tdsSection = (string) $r->input('tds_section', '');
+        $tdsRate = (float) $r->input('tds_rate', 0);
         unset($data['tds_section'], $data['tds_rate'], $data['tds_amount']);
+        if ($tds > 0 && ! $tdsEnabled) {
+            return back()->withErrors(['tds_amount' => 'Enable TDS under Settings → Tax first.'])->withInput();
+        }
+        if ($tds > 0 && ! array_key_exists(strtoupper(trim($tdsSection)), tds_sections())) {
+            return back()->withErrors(['tds_section' => 'Pick a valid TDS section from the configured list.'])->withInput();
+        }
         // Block payments against settled/cancelled invoices (even via direct POST).
         $inv = ! empty($data['invoice_id']) ? Invoice::find($data['invoice_id']) : null;
         if ($inv) {
+            abort_unless($inv->isVisibleTo(auth()->user()), 403);
+            if ((int) $inv->client_id !== (int) $data['client_id']) {
+                return back()->withErrors(['client_id' => 'That invoice belongs to a different client.'])->withInput();
+            }
             if ($inv->status === 'cancelled' || $inv->balance() <= 0) {
                 return back()->withErrors(['invoice' => 'This invoice is already fully paid.'])->withInput();
             }
@@ -93,7 +106,7 @@ class PaymentController extends Controller
             if (round((float) $data['amount'] + ($tdsEnabled ? $tds : 0), 2) > $bal + 0.009) {
                 return back()->withErrors(['amount' => 'Cash + TDS exceeds the outstanding balance of '.money($bal).'.'])->withInput();
             }
-            if ($tdsEnabled && $tds > 0 && empty($r->input('tds_section'))) {
+            if ($tdsEnabled && $tds > 0 && $tdsSection === '') {
                 return back()->withErrors(['tds_section' => 'Pick the TDS section for the claimed amount.'])->withInput();
             }
         } elseif ($tds > 0) {
@@ -105,8 +118,6 @@ class PaymentController extends Controller
                 return back()->withErrors(['method' => $err])->withInput();
             }
         }
-        $data['number'] = $this->nextNumber($s);
-        $data['public_token'] = Str::random(32);
         // Loyalty redemption settles like cash but draws down the client's points.
         $loyaltyUsed = 0;
         if (($data['method'] ?? '') === 'loyalty') {
@@ -116,26 +127,36 @@ class PaymentController extends Controller
             }
             $loyaltyUsed = round((float) $data['amount'], 2);
         }
-        $payment = Payment::create($data);
-        if ($loyaltyUsed > 0) {
-            Client::where('id', $payment->client_id)->decrement('loyalty_balance', $loyaltyUsed);
-        } else {
-            // Earn loyalty on real receipts (never on redemptions).
-            $earn = (float) setting('loyalty.earn_percent', 0);
-            if ($earn > 0) {
-                Client::where('id', $payment->client_id)->increment('loyalty_balance', round((float) $data['amount'] * $earn / 100, 2));
+        $payment = DB::transaction(function () use ($data, $s, $inv, $tdsEnabled, $tds, $tdsSection, $tdsRate, $loyaltyUsed) {
+            $data['number'] = $this->nextNumber($s);
+            $data['public_token'] = Str::random(32);
+            $payment = Payment::create($data);
+            if ($loyaltyUsed > 0) {
+                $client = Client::whereKey($payment->client_id)->lockForUpdate()->first();
+                if (! $client || $loyaltyUsed > (float) $client->loyalty_balance + 0.009) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Loyalty balance is too low for this redemption.']);
+                }
+                Client::where('id', $payment->client_id)->decrement('loyalty_balance', $loyaltyUsed);
+            } else {
+                // Earn loyalty on real receipts (never on redemptions).
+                $earn = (float) setting('loyalty.earn_percent', 0);
+                if ($earn > 0) {
+                    Client::where('id', $payment->client_id)->increment('loyalty_balance', round((float) $data['amount'] * $earn / 100, 2));
+                }
             }
-        }
-        if ($inv && $tdsEnabled && $tds > 0) {
-            DB::table('tds_entries')->insert([
-                'kind' => 'receivable', 'invoice_id' => $inv->id, 'payment_id' => $payment->id,
-                'client_id' => $payment->client_id, 'section' => strtoupper($r->input('tds_section')),
-                'rate' => (float) $r->input('tds_rate', 0), 'base_amount' => round((float) $data['amount'] + $tds, 2),
-                'amount' => $tds, 'deducted_on' => $data['paid_on'], 'fy' => fy($data['paid_on']),
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
-            Payment::syncInvoice($inv->id);
-        }
+            if ($inv && $tdsEnabled && $tds > 0) {
+                DB::table('tds_entries')->insert([
+                    'kind' => 'receivable', 'invoice_id' => $inv->id, 'payment_id' => $payment->id,
+                    'client_id' => $payment->client_id, 'section' => strtoupper($tdsSection),
+                    'rate' => $tdsRate, 'base_amount' => round((float) $data['amount'] + $tds, 2),
+                    'amount' => $tds, 'deducted_on' => $data['paid_on'], 'fy' => fy($data['paid_on']),
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                Payment::syncInvoice($inv->id);
+            }
+
+            return $payment;
+        });
         notify_roles(['admin', 'manager'], new PaymentReceived($payment));
 
         return redirect()->route('payments.show', $payment)->with('ok', 'Payment '.$payment->number.' recorded.'.($tds > 0 && $inv ? ' TDS of '.money($tds).' claimed.' : ''));
@@ -148,7 +169,7 @@ class PaymentController extends Controller
         $client = $r->filled('client_id') ? Client::find($r->client_id) : null;
         $open = collect();
         if ($client) {
-            $open = Invoice::where('client_id', $client->id)->whereNotIn('status', ['draft', 'cancelled', 'paid'])
+            $open = Invoice::visibleTo(auth()->user())->where('client_id', $client->id)->whereNotIn('status', ['draft', 'cancelled', 'paid'])
                 ->orderBy('due_date')->orderBy('id')->get()->filter(fn ($i) => $i->balance() > 0)->values();
         }
 
@@ -167,33 +188,47 @@ class PaymentController extends Controller
             return back()->withErrors(['method' => 'Loyalty redemption is one invoice at a time — use Record payment.'])->withInput();
         }
         $ref = $data['reference'] ?: 'Split '.now()->format('d M Y');
-        $made = [];
-        $total = 0;
+        $allocs = [];
         foreach ($data['alloc'] as $invId => $amt) {
             $amt = round((float) $amt, 2);
-            if ($amt <= 0) {
-                continue;
+            if ($amt > 0) {
+                $allocs[(int) $invId] = $amt;
             }
-            $inv = Invoice::where('id', $invId)->where('client_id', $data['client_id'])
-                ->whereNotIn('status', ['draft', 'cancelled'])->first();
-            if (! $inv || $amt > $inv->balance() + 0.009) {
-                return back()->withErrors(['alloc' => 'Allocation for '.($inv->number ?? 'invoice').' exceeds its balance.'])->withInput();
-            }
-            $made[] = Payment::create([
-                'number' => $this->nextNumber($s), 'public_token' => Str::random(32),
-                'client_id' => $data['client_id'], 'invoice_id' => $inv->id, 'amount' => $amt,
-                'method' => $data['method'], 'reference' => $ref, 'paid_on' => $data['paid_on'],
-                'notes' => $data['notes'] ?? null,
-            ]);
-            $total += $amt;
         }
-        if (empty($made)) {
+        if (! $allocs) {
             return back()->withErrors(['alloc' => 'Enter at least one amount to split.'])->withInput();
         }
-        $earn = (float) setting('loyalty.earn_percent', 0);
-        if ($earn > 0) {
-            Client::where('id', $data['client_id'])->increment('loyalty_balance', round($total * $earn / 100, 2));
-        }
+        [$made, $total] = DB::transaction(function () use ($data, $allocs, $ref, $s) {
+            $invs = Invoice::whereIn('id', array_keys($allocs))
+                ->where('client_id', $data['client_id'])
+                ->whereNotIn('status', ['draft', 'cancelled'])
+                ->visibleTo(auth()->user())
+                ->lockForUpdate()->get()->keyBy('id');
+            $made = [];
+            $total = 0;
+            foreach ($allocs as $invId => $amt) {
+                $inv = $invs->get($invId);
+                if (! $inv) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['alloc' => 'That invoice does not exist or is not open for this client.']);
+                }
+                if ($amt > $inv->balance() + 0.009) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['alloc' => 'Allocation for '.($inv->number ?? 'invoice').' exceeds its balance.']);
+                }
+                $made[] = Payment::create([
+                    'number' => $this->nextNumber($s), 'public_token' => Str::random(32),
+                    'client_id' => $data['client_id'], 'invoice_id' => $inv->id, 'amount' => $amt,
+                    'method' => $data['method'], 'reference' => $ref, 'paid_on' => $data['paid_on'],
+                    'notes' => $data['notes'] ?? null,
+                ]);
+                $total += $amt;
+            }
+            $earn = (float) setting('loyalty.earn_percent', 0);
+            if ($earn > 0) {
+                Client::where('id', $data['client_id'])->increment('loyalty_balance', round($total * $earn / 100, 2));
+            }
+
+            return [$made, $total];
+        });
         notify_roles(['admin', 'manager'], new PaymentReceived($made[0]));
 
         return redirect()->route('payments.index')->with('ok', 'Split '.money($total).' across '.count($made).' invoices ('.$ref.').');
@@ -201,6 +236,7 @@ class PaymentController extends Controller
     /** Printable payment receipt (receipt number = payment number). */
     public function show(Payment $payment)
     {
+        abort_unless($payment->isVisibleTo(auth()->user()), 403);
         $payment->load(['invoice', 'client']);
 
         return view('payments.show', compact('payment'));
@@ -209,6 +245,7 @@ class PaymentController extends Controller
     /** Email the receipt (+ public download link) to the client. */
     public function email(Payment $payment)
     {
+        abort_unless($payment->isVisibleTo(auth()->user()), 403);
         $payment->load(['invoice', 'client']);
         if (empty($payment->client->email)) {
             return back()->withErrors(['email' => 'Client has no email address.']);
@@ -238,16 +275,21 @@ class PaymentController extends Controller
 
     public function destroy(Payment $payment)
     {
-        // Reversing a credit allocation frees the credit note balance back up.
-        if ($payment->method === 'credit' && $payment->reference) {
-            if ($cn = CreditNote::where('number', $payment->reference)->first()) {
-                $cn->decrement('applied_amount', min((float) $payment->amount, (float) $cn->applied_amount));
-                if ($cn->fresh()->remaining() > 0 && $cn->status === 'applied') {
-                    $cn->update(['status' => 'open']);
+        abort_unless($payment->isVisibleTo(auth()->user()), 403);
+        DB::transaction(function () use ($payment) {
+            // Reversing a credit allocation frees the credit note balance back up.
+            if ($payment->method === 'credit' && $payment->reference) {
+                if ($cn = CreditNote::where('number', $payment->reference)->first()) {
+                    $cn->decrement('applied_amount', min((float) $payment->amount, (float) $cn->applied_amount));
+                    if ($cn->fresh()->remaining() > 0 && $cn->status === 'applied') {
+                        $cn->update(['status' => 'open']);
+                    }
                 }
             }
-        }
-        $payment->delete();
+            // The Payment::deleting hook removes its receivable TDS row before
+            // the deleted hook re-syncs the invoice status.
+            $payment->delete();
+        });
 
         return redirect()->route('payments.index')->with('ok', 'Payment moved to Trash.');
     }
@@ -255,6 +297,7 @@ class PaymentController extends Controller
     /** (Re)generate the no-login public receipt link for sharing with the client. */
     public function publicLink(Payment $payment)
     {
+        abort_unless($payment->isVisibleTo(auth()->user()), 403);
         $payment->update(['public_token' => Str::random(32)]);
 
         return back()->with('ok', 'Public receipt link ready — share it with your client.');
@@ -276,7 +319,14 @@ class PaymentController extends Controller
         }
         $data = $r->validate(['invoice_id' => 'nullable|exists:invoices,id', 'client_id' => 'nullable|exists:clients,id', 'amount' => 'required|numeric|min:1']);
         $inv = ! empty($data['invoice_id']) ? Invoice::find($data['invoice_id']) : null;
+        if (! empty($data['invoice_id']) && ! $inv) {
+            abort(400, 'Invoice not found.');
+        }
         if ($inv) {
+            abort_unless($inv->isVisibleTo(auth()->user()), 403);
+            if (! empty($data['client_id']) && (int) $data['client_id'] !== (int) $inv->client_id) {
+                abort(400, 'That invoice belongs to a different client.');
+            }
             if ($inv->status === 'cancelled' || ($inv->total > 0 && $inv->paid_amount >= $inv->total)) {
                 abort(400, 'Invoice is already fully paid.');
             }

@@ -464,19 +464,38 @@ class ReportController extends Controller
             $base = ['number' => $note->number, 'date' => $ndate, 'invoice' => $inv?->number ?? '—', 'gstin' => trim((string) ($inv?->client->gstin ?? ''))];
             if ($inv) {
                 $slabs = $inv->taxSlabs();
-                $slabTax = array_sum(array_column($slabs, 'taxable'));
-                $intra = $inv->isIntraState();
+                // The note amount is inclusive (it covers its proportional
+                // tax like an invoice total). Split it pro-rata on each
+                // slab's gross (taxable + its tax), then strip that tax so
+                // the CDNR reports net taxable + tax per slab.
+                $gross = [];
+                $totGross = 0.0;
+                foreach ($slabs as $s) {
+                    $g = (float) $s['taxable'] + (float) $s['tax'];
+                    $gross[] = $g;
+                    $totGross += $g;
+                }
+                $allocs = [];
                 $left = (float) $note->amount;
                 foreach ($slabs as $i => $s) {
-                    $share = $slabTax > 0 ? $s['taxable'] / $slabTax : 0;
-                    $taxable = $i === count($slabs) - 1 ? round($left, 2) : round((float) $note->amount * $share, 2);
-                    $left -= $taxable;
-                    $tax = round($taxable * $s['rate'] / 100, 2);
+                    if ($i === count($slabs) - 1) {
+                        $allocs[] = max(0.0, round($left, 2));
+                    } else {
+                        $share = $totGross > 0 ? $gross[$i] / $totGross : 0.0;
+                        $allocs[] = max(0.0, round($left * $share, 2));
+                    }
+                    $left -= $allocs[$i];
+                }
+                $intra = $inv->isIntraState();
+                foreach ($slabs as $i => $s) {
+                    $alloc = $allocs[$i];
+                    $tax = round($alloc * (float) $s['rate'] / 100, 2);
+                    $net = round($alloc - $tax, 2);
                     $cgst = $intra ? round($tax / 2, 2) : 0;
-                    $sgst = $intra ? round($tax / 2, 2) : 0;
+                    $sgst = $intra ? round($tax - $cgst, 2) : 0;
                     $igst = $intra ? 0 : $tax;
-                    $cdnr[] = $base + ['rate' => $s['rate'], 'taxable' => $taxable, 'cgst' => $cgst, 'sgst' => $sgst, 'igst' => $igst];
-                    $add($noteTotals, $taxable, $cgst, $sgst, $igst);
+                    $cdnr[] = $base + ['rate' => $s['rate'], 'taxable' => $net, 'cgst' => $cgst, 'sgst' => $sgst, 'igst' => $igst];
+                    $add($noteTotals, $net, $cgst, $sgst, $igst);
                 }
                 // Slab-less invoice (zero-tax doc): one estimated row.
                 if (empty($slabs)) {

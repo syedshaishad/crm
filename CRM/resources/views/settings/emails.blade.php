@@ -20,9 +20,9 @@
           $customised++;
       }
   }
-  $outboxTotal = \Illuminate\Support\Facades\DB::table('mail_logs')->count();
-  $lastMail = \Illuminate\Support\Facades\DB::table('mail_logs')->orderByDesc('id')->first();
-  $outboxRows = \Illuminate\Support\Facades\DB::table('mail_logs')->orderByDesc('id')->limit(25)->get();
+  $outboxTotal = $outboxTotal ?? 0;
+  $lastMail = $lastMail ?? null;
+  $outboxRows = $outboxRows ?? collect();
 @endphp
 
 <div class="page-head ix-head">

@@ -34,7 +34,7 @@
 <label class="f">Notes</label><textarea class="in" name="notes" rows="2">{{ old('notes',$expense->notes) }}</textarea>
 </div></details>
 @if(setting('tax.tds_enabled','0')==='1')
-@php $etds = $expense->exists ? \Illuminate\Support\Facades\DB::table('tds_entries')->where('expense_id',$expense->id)->where('kind','payable')->first() : null; @endphp
+@php $etds = $etds ?? null; @endphp
 <details class="adv"><summary>TDS deducted on this expense (optional)</summary>
 <div style="margin-top:10px" class="form-grid">
 <div><label class="f">Section</label><select class="in" name="tds_section" style="margin-bottom:0"><option value="">No TDS</option>@foreach(tds_sections() as $code => $rate)<option value="{{ $code }}" {{ old('tds_section', $etds->section ?? '')===$code?'selected':'' }}>{{ $code }} · {{ $rate }}%</option>@endforeach</select></div>

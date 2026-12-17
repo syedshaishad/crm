@@ -10,6 +10,10 @@ class ActivityController extends Controller
 {
     public function index(Request $r)
     {
+        // Cross-module audit trail: managers and admins only.
+        $me = auth()->user();
+        abort_unless($me && ($me->isAdmin() || $me->isManager()), 403, 'Managers only.');
+
         $q = Activity::with('user')->orderByDesc('id');
         if ($r->filled('q')) {
             $s = '%'.$r->q.'%';

@@ -14,11 +14,12 @@ class TallyExport
     public static function xml(string $from, string $to): string
     {
         $invoices = DB::table('invoices')->join('clients', 'clients.id', '=', 'invoices.client_id')
+            ->whereNull('invoices.deleted_at')
             ->whereNotIn('invoices.status', ['draft', 'cancelled'])
             ->whereDate('invoices.issue_date', '>=', $from)->whereDate('invoices.issue_date', '<=', $to)
             ->orderBy('invoices.issue_date')->orderBy('invoices.id')
             ->get(['invoices.number', 'invoices.issue_date', 'invoices.taxable_value', 'invoices.cgst_amount', 'invoices.sgst_amount', 'invoices.igst_amount', 'invoices.total', 'invoices.gst_rate', 'clients.company', 'clients.name as client', 'clients.gstin', 'clients.state']);
-        $expenses = DB::table('expenses')->where('status', 'approved')
+        $expenses = DB::table('expenses')->whereNull('expenses.deleted_at')->where('status', 'approved')
             ->whereDate('spent_on', '>=', $from)->whereDate('spent_on', '<=', $to)
             ->orderBy('spent_on')->orderBy('id')
             ->get(['number', 'title', 'vendor', 'amount', 'spent_on']);

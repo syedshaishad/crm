@@ -4,6 +4,7 @@ namespace Modules\Cheques\Http;
 
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Cheques\PdcCheque;
 use Modules\Clients\Client;
@@ -54,6 +55,9 @@ class PdcChequeController extends Controller
     public function store(Request $r)
     {
         $data = $this->validated($r);
+        if ($err = $this->checkInvoiceLink($data)) {
+            return back()->withErrors(['invoice_id' => $err])->withInput();
+        }
         $cheque = PdcCheque::create($data + ['number' => $this->nextNumber(), 'status' => 'held', 'created_by' => auth()->id()]);
 
         return redirect()->route('cheques.show', $cheque)->with('ok', 'Cheque recorded — held safely.');
@@ -79,9 +83,30 @@ class PdcChequeController extends Controller
     public function update(Request $r, PdcCheque $cheque)
     {
         abort_if(in_array($cheque->status, ['cleared', 'cancelled'], true), 400, 'Settled cheques cannot be edited.');
-        $cheque->update($this->validated($r));
+        $data = $this->validated($r);
+        if ($err = $this->checkInvoiceLink($data)) {
+            return back()->withErrors(['invoice_id' => $err])->withInput();
+        }
+        $cheque->update($data);
 
         return redirect()->route('cheques.show', $cheque)->with('ok', 'Cheque updated.');
+    }
+
+    /** A linked invoice must exist (not trashed) and belong to the cheque's client. */
+    protected function checkInvoiceLink(array $data): ?string
+    {
+        if (empty($data['invoice_id'])) {
+            return null;
+        }
+        $inv = Invoice::find($data['invoice_id']);
+        if (! $inv) {
+            return 'That invoice no longer exists.';
+        }
+        if ((int) $inv->client_id !== (int) $data['client_id']) {
+            return 'That invoice belongs to a different client.';
+        }
+
+        return null;
     }
 
     public function destroy(PdcCheque $cheque)
@@ -104,27 +129,48 @@ class PdcChequeController extends Controller
     /** Cleared: books a cheque payment (capped at the invoice balance). */
     public function clear(Request $r, PdcCheque $cheque)
     {
-        abort_if(! in_array($cheque->status, ['held', 'deposited'], true), 400, 'Only held or deposited cheques can clear.');
         $data = $r->validate(['cleared_on' => 'required|date']);
-        $inv = $cheque->invoice;
-        $amount = (float) $cheque->amount;
-        if ($inv && ! in_array($inv->status, ['cancelled'], true)) {
-            $amount = min($amount, $inv->balance());
-            if ($amount <= 0) {
-                return back()->withErrors(['cheque' => 'The linked invoice is already fully paid.']);
+        $result = DB::transaction(function () use ($cheque, $data) {
+            // Lock the cheque and its invoice so a double-click or two cashiers
+            // cannot both clear it or book against a stale balance.
+            $cheque = PdcCheque::whereKey($cheque->id)->lockForUpdate()->first();
+            if (! $cheque || ! in_array($cheque->status, ['held', 'deposited'], true)) {
+                return ['error' => 'Only held or deposited cheques can clear.'];
             }
-        }
-        $payment = Payment::create([
-            'number' => NextNumber::take(setting('payments.prefix', 'PAY-'), 'payments'),
-            'public_token' => Str::random(32),
-            'client_id' => $cheque->client_id, 'invoice_id' => $cheque->invoice_id,
-            'amount' => $amount, 'method' => 'cheque', 'reference' => $cheque->cheque_no.($cheque->bank ? ' · '.$cheque->bank : ''),
-            'paid_on' => $data['cleared_on'], 'notes' => 'Cleared from '.$cheque->number.'.',
-        ]);
-        $cheque->update(['status' => 'cleared', 'cleared_on' => $data['cleared_on'], 'payment_id' => $payment->id]);
-        activity('cheque-cleared', $cheque, 'Cheque '.$cheque->cheque_no.' cleared '.money($amount));
+            $amount = (float) $cheque->amount;
+            if ($cheque->invoice_id) {
+                $inv = Invoice::withTrashed()->whereKey($cheque->invoice_id)->lockForUpdate()->first();
+                if (! $inv || $inv->trashed()) {
+                    return ['error' => 'The linked invoice no longer exists — pick another invoice or clear as an advance.'];
+                }
+                if ($inv->status === 'cancelled') {
+                    return ['error' => 'The linked invoice is cancelled — clear this cheque against an open invoice instead.'];
+                }
+                if ((int) $inv->client_id !== (int) $cheque->client_id) {
+                    return ['error' => 'The linked invoice belongs to a different client.'];
+                }
+                $amount = min($amount, $inv->balance());
+                if ($amount <= 0) {
+                    return ['error' => 'The linked invoice is already fully paid.'];
+                }
+            }
+            $payment = Payment::create([
+                'number' => NextNumber::take(setting('payments.prefix', 'PAY-'), 'payments'),
+                'public_token' => Str::random(32),
+                'client_id' => $cheque->client_id, 'invoice_id' => $cheque->invoice_id,
+                'amount' => $amount, 'method' => 'cheque', 'reference' => $cheque->cheque_no.($cheque->bank ? ' · '.$cheque->bank : ''),
+                'paid_on' => $data['cleared_on'], 'notes' => 'Cleared from '.$cheque->number.'.',
+            ]);
+            $cheque->update(['status' => 'cleared', 'cleared_on' => $data['cleared_on'], 'payment_id' => $payment->id]);
+            activity('cheque-cleared', $cheque, 'Cheque '.$cheque->cheque_no.' cleared '.money($amount));
 
-        return back()->with('ok', 'Cleared — payment '.$payment->number.' of '.money($amount).' booked.');
+            return ['payment' => $payment, 'amount' => $amount];
+        });
+        if (isset($result['error'])) {
+            return back()->withErrors(['cheque' => $result['error']]);
+        }
+
+        return back()->with('ok', 'Cleared — payment '.$result['payment']->number.' of '.money($result['amount']).' booked.');
     }
 
     public function bounce(Request $r, PdcCheque $cheque)

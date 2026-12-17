@@ -43,7 +43,9 @@ class TaskApi extends BaseApi
             'description' => 'nullable|string', 'status' => 'nullable|string',
             'priority' => 'nullable|string', 'due_date' => 'nullable|date',
         ]);
+        $wasDone = $task->status === 'done';
         $task->update($data);
+        Task::maybeRecur($task, $wasDone);
 
         return new TaskResource($task->fresh()->load(['project', 'assignee']));
     }
@@ -59,7 +61,9 @@ class TaskApi extends BaseApi
     public function move(Request $r, Task $task)
     {
         $data = $r->validate(['status' => 'required|string|in:todo,in_progress,review,done']);
+        $wasDone = $task->status === 'done';
         $task->update($data);
+        Task::maybeRecur($task, $wasDone);
 
         return new TaskResource($task->fresh()->load(['project', 'assignee']));
     }

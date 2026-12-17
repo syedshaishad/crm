@@ -63,6 +63,7 @@ class ExpenseController extends Controller
         return view('expenses.form', [
             'expense' => new Expense(['project_id' => $r->project_id, 'category' => 'general']),
             'projects' => Project::orderBy('name')->get(['id', 'name']),
+            'etds' => null,
         ]);
     }
 
@@ -77,6 +78,11 @@ class ExpenseController extends Controller
             'tds_section' => 'nullable|string|max:20', 'tds_amount' => 'nullable|numeric|min:0',
             'receipt' => 'nullable|file|max:'.(int) ($s->get('uploads.receipt_max_mb', 10) * 1024),
         ]);
+
+        if ($err = $this->tdsError($r, (float) $data['amount'])) {
+            return back()->withErrors($err)->withInput();
+        }
+        unset($data['tds_section'], $data['tds_amount']);
         if ($r->hasFile('receipt')) {
             if ($reason = upload_reject_reason($r->file('receipt'))) {
                 return back()->withErrors(['receipt' => $reason])->withInput();
@@ -95,15 +101,20 @@ class ExpenseController extends Controller
         } else {
             $data['status'] = 'pending';
         }
-        $expense = Expense::create($data);
-        $this->saveTds($expense, $r);
+        $expense = DB::transaction(function () use ($data, $r) {
+            $expense = Expense::create($data);
+            $this->saveTds($expense, $r);
+
+            return $expense;
+        });
 
         return redirect()->route('expenses.index')->with('ok', 'Expense '.$data['number'].' saved.'.($expense->status === 'pending' ? ' Waiting for manager approval.' : ''));
     }
 
     public function edit(Expense $expense)
     {
-        return view('expenses.form', ['expense' => $expense, 'projects' => Project::orderBy('name')->get(['id', 'name'])]);
+        $etds = DB::table('tds_entries')->where('expense_id', $expense->id)->where('kind', 'payable')->first();
+        return view('expenses.form', ['expense' => $expense, 'projects' => Project::orderBy('name')->get(['id', 'name']), 'etds' => $etds]);
     }
 
     public function show(Expense $expense)
@@ -124,6 +135,10 @@ class ExpenseController extends Controller
             'tds_section' => 'nullable|string|max:20', 'tds_amount' => 'nullable|numeric|min:0',
             'receipt' => 'nullable|file|max:'.(int) ($s->get('uploads.receipt_max_mb', 10) * 1024),
         ]);
+        if ($err = $this->tdsError($r, (float) $data['amount'])) {
+            return back()->withErrors($err)->withInput();
+        }
+        unset($data['tds_section'], $data['tds_amount']);
         if ($r->hasFile('receipt')) {
             if ($reason = upload_reject_reason($r->file('receipt'))) {
                 return back()->withErrors(['receipt' => $reason])->withInput();
@@ -134,8 +149,10 @@ class ExpenseController extends Controller
             $data['receipt_path'] = $r->file('receipt')->store('receipts', 'local');
         }
         unset($data['receipt']);
-        $expense->update($data);
-        $this->saveTds($expense, $r);
+        DB::transaction(function () use ($expense, $data, $r) {
+            $expense->update($data);
+            $this->saveTds($expense, $r);
+        });
 
         return redirect()->route('expenses.index')->with('ok', 'Expense updated.');
     }
@@ -164,10 +181,14 @@ class ExpenseController extends Controller
         $this->ensureReviewer();
         abort_unless($expense->status === 'pending', 400, 'Only pending expenses can be reviewed.');
         $data = $r->validate(['notes' => 'nullable|string|max:500']);
-        $expense->update([
-            'status' => 'rejected',
-            'notes' => trim(($expense->notes ? $expense->notes."\n" : '').'Rejected '.now()->toDateString().($data['notes'] ? ': '.$data['notes'] : '.')),
-        ]);
+        DB::transaction(function () use ($expense, $data) {
+            // A rejected claim leaves nothing in the TDS register.
+            DB::table('tds_entries')->where('expense_id', $expense->id)->where('kind', 'payable')->delete();
+            $expense->update([
+                'status' => 'rejected',
+                'notes' => trim(($expense->notes ? $expense->notes."\n" : '').'Rejected '.now()->toDateString().($data['notes'] ? ': '.$data['notes'] : '.')),
+            ]);
+        });
 
         return back()->with('ok', 'Expense '.$expense->number.' rejected — kept for the record.');
     }
@@ -178,16 +199,46 @@ class ExpenseController extends Controller
         abort_unless($u && ($u->isAdmin() || $u->isManager()), 403, 'Managers only.');
     }
 
+    /** Validate the optional vendor-TDS fields against the expense amount. */
+    protected function tdsError(Request $r, float $amount): ?array
+    {
+        if (setting('tax.tds_enabled', '0') !== '1') {
+            return null;
+        }
+        $amt = round((float) $r->input('tds_amount', 0), 2);
+        $section = strtoupper(trim((string) $r->input('tds_section', '')));
+        if ($amt <= 0 && $section === '') {
+            return null;
+        }
+        if ($section === '' || ! array_key_exists($section, tds_sections())) {
+            return ['tds_section' => 'Pick a valid TDS section from the configured list.'];
+        }
+        if ($amt <= 0) {
+            return ['tds_amount' => 'Enter a TDS amount greater than zero.'];
+        }
+        if ($amt > $amount + 0.001) {
+            return ['tds_amount' => 'TDS cannot exceed the expense amount of '.money($amount).'.'];
+        }
+
+        return null;
+    }
+
     /** Replace the vendor-TDS entry for an expense (or clear it). */
     protected function saveTds(Expense $expense, Request $r): void
     {
         DB::table('tds_entries')->where('expense_id', $expense->id)->where('kind', 'payable')->delete();
-        $amt = round((float) $r->input('tds_amount', 0), 2);
-        if (setting('tax.tds_enabled', '0') !== '1' || $amt <= 0 || ! $r->input('tds_section')) {
+        // Only approved expenses belong in the books (pending claims may still
+        // be rejected), so never post a payable TDS for them.
+        if ($expense->status !== 'approved') {
             return;
         }
+        $amt = round((float) $r->input('tds_amount', 0), 2);
+        $code = strtoupper(trim((string) $r->input('tds_section', '')));
         $sections = tds_sections();
-        $code = strtoupper($r->input('tds_section'));
+        if (setting('tax.tds_enabled', '0') !== '1' || $amt <= 0 || ! array_key_exists($code, $sections)) {
+            return;
+        }
+        $amt = min($amt, round((float) $expense->amount, 2));
         DB::table('tds_entries')->insert([
             'kind' => 'payable', 'expense_id' => $expense->id, 'vendor_name' => $expense->vendor,
             'section' => $code, 'rate' => $sections[$code] ?? 0, 'base_amount' => round((float) $expense->amount, 2),
