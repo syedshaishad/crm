@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+
+import '../core/models.dart';
+import 'record_detail.dart';
+import 'register_screen.dart';
+import 'widgets.dart';
+
+class ProposalsScreen extends StatelessWidget {
+  const ProposalsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return RegisterScreen<Proposal>(
+      spec: RegisterSpec<Proposal>(
+        title: 'Proposals',
+        path: 'api/v1/proposals',
+        searchHint: 'Search proposals',
+        emptyText: 'No proposals yet',
+        filterParam: 'status',
+        filterValues: const ['draft', 'sent', 'accepted', 'declined', 'expired', 'invoiced'],
+        fromJson: Proposal.fromJson,
+        tileBuilder: (context, p) => ListTile(
+          title: Text(p.number, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(p.client ?? p.subject ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(money(p.total), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            StatusBadge(p.status),
+          ]),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProposalDetailScreen(proposalId: p.id))),
+        ),
+      ),
+    );
+  }
+}
+
+class ProposalDetailScreen extends StatelessWidget {
+  final int proposalId;
+
+  const ProposalDetailScreen({super.key, required this.proposalId});
+
+  @override
+  Widget build(BuildContext context) {
+    return RecordDetailScreen(
+      title: 'Proposal',
+      path: 'api/v1/proposals',
+      id: proposalId,
+      builder: (context, j, actions) {
+        final status = '${j['status'] ?? 'draft'}';
+        return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+          RecordHeader(
+            title: '${j['number'] ?? ''}',
+            subtitle: '${j['client'] ?? ''}',
+            badge: StatusBadge(status),
+            rows: [
+              if (('${j['subject'] ?? ''}').isNotEmpty) DetailRow(label: 'Subject', value: '${j['subject']}'),
+              DetailRow(label: 'Total', value: money((j['total'] as num?) ?? 0)),
+              DetailRow(label: 'Valid until', value: shortDate('${j['valid_until'] ?? ''}')),
+              if (('${j['signed_by'] ?? ''}').isNotEmpty) DetailRow(label: 'Signed by', value: '${j['signed_by']}'),
+              if (('${j['signed_at'] ?? ''}').isNotEmpty) DetailRow(label: 'Signed at', value: shortDate('${j['signed_at']}')),
+            ],
+          ),
+          if (actions.canWrite && status == 'draft')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: FilledButton.icon(
+                onPressed: () => actions.post('api/v1/proposals/${j['id']}/send', const {}),
+                icon: const Icon(Icons.send_outlined, size: 18),
+                label: const Text('Send to client'),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
+}

@@ -1,12 +1,14 @@
 import 'package:crm_mobile/core/session.dart';
 
-/// In-memory stand-in for the Rust core so widget tests never load a native
+/// In-memory stand-in for the CRM core so widget tests never load a native
 /// library. Returns the same JSON envelope shapes the real core produces.
 class FakeCore implements CoreApi {
   CoreError? loginError;
   String? token;
   int loginCalls = 0;
   int getCalls = 0;
+  String invoiceStatus = 'draft';
+  String leadStage = 'new';
 
   static const userJson = {
     'id': 1,
@@ -32,17 +34,37 @@ class FakeCore implements CoreApi {
     'collected': 20000.0,
   };
 
-  static const invoiceJson = {
+  static const _invoiceBase = {
     'id': 7,
     'number': 'INV-00007',
     'client': 'Acme Corp',
-    'status': 'partial',
+    'client_id': 1,
     'total': 59000.0,
     'paid_amount': 20000.0,
     'balance': 39000.0,
     'issue_date': '2026-12-01',
     'due_date': '2026-12-15',
+    'items': [
+      {'description': 'Website design', 'qty': 1.0, 'rate': 50000.0, 'amount': 50000.0},
+      {'description': 'Hosting', 'qty': 1.0, 'rate': 9000.0, 'amount': 9000.0},
+    ],
   };
+
+  Map<String, dynamic> get invoiceJson => {..._invoiceBase, 'status': invoiceStatus};
+
+  static const _leadBase = {
+    'id': 1,
+    'name': 'Kiran Rao',
+    'company': 'Globex',
+    'email': 'kiran@globex.test',
+    'phone': '+91 98888 77777',
+    'city': 'Pune',
+    'source': 'referral',
+    'value': 120000.0,
+    'assigned_to': 'Ada Lovelace',
+  };
+
+  Map<String, dynamic> get leadJson => {..._leadBase, 'stage': leadStage};
 
   static const taskJson = {
     'id': 3,
@@ -53,6 +75,21 @@ class FakeCore implements CoreApi {
     'project': 'App redesign',
     'assigned_to': 'Ada Lovelace',
   };
+
+  static const projectJson = {'id': 2, 'name': 'App redesign', 'client': 'Acme Corp', 'status': 'in_progress', 'budget': 250000.0};
+
+  static const paymentJson = {'id': 4, 'number': 'PAY-00004', 'client': 'Acme Corp', 'invoice': 'INV-00007', 'method': 'upi', 'amount': 20000.0, 'paid_on': '2026-12-02'};
+
+  static const expenseJson = {'id': 5, 'number': 'EXP-00005', 'title': 'Domain renewal', 'category': 'hosting', 'vendor': 'Namecheap', 'method': 'card', 'amount': 1200.0, 'spent_on': '2026-12-03', 'status': 'approved'};
+
+  static const proposalJson = {'id': 6, 'number': 'PROP-00006', 'client': 'Acme Corp', 'subject': 'Website revamp', 'status': 'draft', 'total': 80000.0, 'valid_until': '2026-12-31'};
+
+  static const productJson = {'id': 8, 'name': 'Managed hosting', 'sku': 'HOST-1', 'rate': 2500.0, 'tax_rate': 18.0, 'hsn_code': '9983', 'unit': 'NOS', 'status': 'active'};
+
+  Map<String, dynamic> _page(List<Map<String, dynamic>> rows) => {
+        'data': rows,
+        'meta': {'total': rows.length, 'current_page': 1, 'last_page': 1},
+      };
 
   @override
   Future<CoreResult> login({required String email, required String password, String code = '', String deviceName = 'Mobile app'}) async {
@@ -79,28 +116,25 @@ class FakeCore implements CoreApi {
   Future<CoreResult> get(String path) async {
     getCalls++;
     if (path.startsWith('api/v1/clients/')) {
-      return const CoreResult.ok({...clientJson, 'invoices': [invoiceJson]});
+      return CoreResult.ok({...clientJson, 'invoices': [invoiceJson]});
     }
-    if (path.startsWith('api/v1/clients')) {
-      return const CoreResult.ok({
-        'data': [clientJson],
-        'meta': {'total': 1, 'current_page': 1, 'last_page': 1},
-      });
-    }
-    if (path.startsWith('api/v1/invoices/')) return const CoreResult.ok(invoiceJson);
-    if (path.startsWith('api/v1/invoices')) {
-      return const CoreResult.ok({
-        'data': [invoiceJson],
-        'meta': {'total': 1, 'current_page': 1, 'last_page': 1},
-      });
-    }
+    if (path.startsWith('api/v1/clients')) return CoreResult.ok(_page([clientJson]));
+    if (path.startsWith('api/v1/invoices/')) return CoreResult.ok(invoiceJson);
+    if (path.startsWith('api/v1/invoices')) return CoreResult.ok(_page([invoiceJson]));
     if (path.startsWith('api/v1/tasks/')) return const CoreResult.ok(taskJson);
-    if (path.startsWith('api/v1/tasks')) {
-      return const CoreResult.ok({
-        'data': [taskJson],
-        'meta': {'total': 1, 'current_page': 1, 'last_page': 1},
-      });
-    }
+    if (path.startsWith('api/v1/tasks')) return CoreResult.ok(_page([taskJson]));
+    if (path.startsWith('api/v1/leads/')) return CoreResult.ok(leadJson);
+    if (path.startsWith('api/v1/leads')) return CoreResult.ok(_page([leadJson]));
+    if (path.startsWith('api/v1/projects/')) return const CoreResult.ok(projectJson);
+    if (path.startsWith('api/v1/projects')) return CoreResult.ok(_page([projectJson]));
+    if (path.startsWith('api/v1/payments/')) return const CoreResult.ok(paymentJson);
+    if (path.startsWith('api/v1/payments')) return CoreResult.ok(_page([paymentJson]));
+    if (path.startsWith('api/v1/expenses/')) return const CoreResult.ok(expenseJson);
+    if (path.startsWith('api/v1/expenses')) return CoreResult.ok(_page([expenseJson]));
+    if (path.startsWith('api/v1/proposals/')) return const CoreResult.ok(proposalJson);
+    if (path.startsWith('api/v1/proposals')) return CoreResult.ok(_page([proposalJson]));
+    if (path.startsWith('api/v1/products/')) return const CoreResult.ok(productJson);
+    if (path.startsWith('api/v1/products')) return CoreResult.ok(_page([productJson]));
     return const CoreResult.ok({'data': [], 'meta': {'total': 0, 'current_page': 1, 'last_page': 1}});
   }
 
@@ -108,6 +142,17 @@ class FakeCore implements CoreApi {
   Future<CoreResult> post(String path, JsonMap body) async {
     if (path.startsWith('api/v1/tasks/')) {
       return CoreResult.ok({...taskJson, 'status': body['status'] ?? 'todo'});
+    }
+    if (path.startsWith('api/v1/leads/') && path.endsWith('/move')) {
+      leadStage = '${body['stage'] ?? leadStage}';
+      return CoreResult.ok(leadJson);
+    }
+    if (path.startsWith('api/v1/invoices/') && path.endsWith('/sent')) {
+      invoiceStatus = 'sent';
+      return CoreResult.ok(invoiceJson);
+    }
+    if (path == 'api/v1/payments') {
+      return CoreResult.ok({...paymentJson, 'id': 9, 'amount': body['amount'] ?? 0});
     }
     return const CoreResult.ok({'ok': true});
   }

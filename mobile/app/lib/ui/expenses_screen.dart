@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+
+import '../core/models.dart';
+import 'record_detail.dart';
+import 'register_screen.dart';
+import 'widgets.dart';
+
+class ExpensesScreen extends StatelessWidget {
+  const ExpensesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return RegisterScreen<Expense>(
+      spec: RegisterSpec<Expense>(
+        title: 'Expenses',
+        path: 'api/v1/expenses',
+        searchHint: 'Search expenses',
+        emptyText: 'No expenses yet',
+        filterParam: 'status',
+        filterValues: const ['pending', 'approved', 'rejected'],
+        fromJson: Expense.fromJson,
+        tileBuilder: (context, e) => ListTile(
+          title: Text(e.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text([e.number, if ((e.vendor ?? '').isNotEmpty) e.vendor!].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(money(e.amount), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            StatusBadge(e.status),
+          ]),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExpenseDetailScreen(expenseId: e.id))),
+        ),
+      ),
+    );
+  }
+}
+
+class ExpenseDetailScreen extends StatelessWidget {
+  final int expenseId;
+
+  const ExpenseDetailScreen({super.key, required this.expenseId});
+
+  @override
+  Widget build(BuildContext context) {
+    return RecordDetailScreen(
+      title: 'Expense',
+      path: 'api/v1/expenses',
+      id: expenseId,
+      builder: (context, j, actions) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        RecordHeader(
+          title: '${j['title'] ?? ''}',
+          subtitle: '${j['number'] ?? ''}',
+          badge: StatusBadge('${j['status'] ?? 'pending'}'),
+          rows: [
+            DetailRow(label: 'Amount', value: money((j['amount'] as num?) ?? 0)),
+            DetailRow(label: 'Category', value: '${j['category'] ?? 'general'}'),
+            if (('${j['vendor'] ?? ''}').isNotEmpty) DetailRow(label: 'Vendor', value: '${j['vendor']}'),
+            if (('${j['method'] ?? ''}').isNotEmpty) DetailRow(label: 'Paid by', value: '${j['method']}'),
+            DetailRow(label: 'Spent on', value: shortDate('${j['spent_on'] ?? ''}')),
+            if (('${j['project'] ?? ''}').isNotEmpty) DetailRow(label: 'Project', value: '${j['project']}'),
+            if (('${j['notes'] ?? ''}').isNotEmpty) DetailRow(label: 'Notes', value: '${j['notes']}'),
+          ],
+        ),
+      ]),
+    );
+  }
+}

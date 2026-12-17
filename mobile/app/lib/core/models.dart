@@ -101,6 +101,7 @@ class Invoice {
   final int id;
   final String number;
   final String? client;
+  final int? clientId;
   final String status;
   final double total;
   final double paid;
@@ -109,12 +110,13 @@ class Invoice {
   final String? dueDate;
   final List<InvoiceItem> items;
 
-  const Invoice({required this.id, required this.number, this.client, this.status = 'draft', this.total = 0, this.paid = 0, this.balance = 0, this.issueDate, this.dueDate, this.items = const []});
+  const Invoice({required this.id, required this.number, this.client, this.clientId, this.status = 'draft', this.total = 0, this.paid = 0, this.balance = 0, this.issueDate, this.dueDate, this.items = const []});
 
   factory Invoice.fromJson(JsonMap j) => Invoice(
         id: (j['id'] as num?)?.toInt() ?? 0,
         number: '${j['number'] ?? ''}',
         client: j['client'] as String?,
+        clientId: (j['client_id'] as num?)?.toInt(),
         status: '${j['status'] ?? 'draft'}',
         total: (j['total'] as num?)?.toDouble() ?? 0,
         paid: (j['paid_amount'] as num?)?.toDouble() ?? 0,
@@ -183,4 +185,170 @@ class ApiPage<T> {
       lastPage: (meta['last_page'] as num?)?.toInt() ?? 1,
     );
   }
+}
+
+class Lead {
+  final int id;
+  final String name;
+  final String? company;
+  final String? email;
+  final String? phone;
+  final String? city;
+  final String? source;
+  final String stage;
+  final double value;
+  final String? followUpOn;
+  final String? assignedTo;
+  final String? notes;
+
+  const Lead({required this.id, required this.name, this.company, this.email, this.phone, this.city, this.source, this.stage = 'new', this.value = 0, this.followUpOn, this.assignedTo, this.notes});
+
+  factory Lead.fromJson(JsonMap j) => Lead(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        name: '${j['name'] ?? ''}',
+        company: j['company'] as String?,
+        email: j['email'] as String?,
+        phone: j['phone'] as String?,
+        city: j['city'] as String?,
+        source: j['source'] as String?,
+        stage: '${j['stage'] ?? 'new'}',
+        value: (j['value'] as num?)?.toDouble() ?? 0,
+        followUpOn: j['follow_up_on'] as String?,
+        assignedTo: j['assigned_to'] as String?,
+        notes: j['notes'] as String?,
+      );
+
+  String get displayName => (company?.isNotEmpty ?? false) ? company! : name;
+}
+
+class Project {
+  final int id;
+  final String name;
+  final String? description;
+  final String? client;
+  final String status;
+  final double budget;
+  final String? startDate;
+  final String? dueDate;
+
+  const Project({required this.id, required this.name, this.description, this.client, this.status = 'new', this.budget = 0, this.startDate, this.dueDate});
+
+  factory Project.fromJson(JsonMap j) => Project(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        name: '${j['name'] ?? ''}',
+        description: j['description'] as String?,
+        client: j['client'] as String?,
+        status: '${j['status'] ?? 'new'}',
+        budget: (j['budget'] as num?)?.toDouble() ?? 0,
+        startDate: j['start_date'] as String?,
+        dueDate: j['due_date'] as String?,
+      );
+}
+
+class Payment {
+  final int id;
+  final String number;
+  final String? client;
+  final String? invoice;
+  final String? method;
+  final String? reference;
+  final double amount;
+  final String? paidOn;
+  final String? notes;
+
+  const Payment({required this.id, required this.number, this.client, this.invoice, this.method, this.reference, this.amount = 0, this.paidOn, this.notes});
+
+  factory Payment.fromJson(JsonMap j) => Payment(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        number: '${j['number'] ?? ''}',
+        client: j['client'] as String?,
+        invoice: j['invoice'] as String?,
+        method: j['method'] as String?,
+        reference: j['reference'] as String?,
+        amount: (j['amount'] as num?)?.toDouble() ?? 0,
+        paidOn: j['paid_on'] as String?,
+        notes: j['notes'] as String?,
+      );
+}
+
+class Expense {
+  final int id;
+  final String number;
+  final String title;
+  final String? category;
+  final String? vendor;
+  final String? method;
+  final double amount;
+  final String? spentOn;
+  final String? project;
+  final String? notes;
+  final String status;
+
+  const Expense({required this.id, required this.number, required this.title, this.category, this.vendor, this.method, this.amount = 0, this.spentOn, this.project, this.notes, this.status = 'pending'});
+
+  factory Expense.fromJson(JsonMap j) => Expense(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        number: '${j['number'] ?? ''}',
+        title: '${j['title'] ?? ''}',
+        category: j['category'] as String?,
+        vendor: j['vendor'] as String?,
+        method: j['method'] as String?,
+        amount: (j['amount'] as num?)?.toDouble() ?? 0,
+        spentOn: j['spent_on'] as String?,
+        project: j['project'] as String?,
+        notes: j['notes'] as String?,
+        status: '${j['status'] ?? 'pending'}',
+      );
+}
+
+class Proposal {
+  final int id;
+  final String number;
+  final String? client;
+  final String? subject;
+  final String status;
+  final double total;
+  final String? validUntil;
+  final String? signedBy;
+  final String? signedAt;
+
+  const Proposal({required this.id, required this.number, this.client, this.subject, this.status = 'draft', this.total = 0, this.validUntil, this.signedBy, this.signedAt});
+
+  factory Proposal.fromJson(JsonMap j) => Proposal(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        number: '${j['number'] ?? ''}',
+        client: j['client'] as String?,
+        subject: j['subject'] as String?,
+        status: '${j['status'] ?? 'draft'}',
+        total: (j['total'] as num?)?.toDouble() ?? 0,
+        validUntil: j['valid_until'] as String?,
+        signedBy: j['signed_by'] as String?,
+        signedAt: j['signed_at'] as String?,
+      );
+}
+
+class Product {
+  final int id;
+  final String name;
+  final String? sku;
+  final String? description;
+  final double rate;
+  final double? taxRate;
+  final String? hsnCode;
+  final String? unit;
+  final String status;
+
+  const Product({required this.id, required this.name, this.sku, this.description, this.rate = 0, this.taxRate, this.hsnCode, this.unit, this.status = 'active'});
+
+  factory Product.fromJson(JsonMap j) => Product(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        name: '${j['name'] ?? ''}',
+        sku: j['sku'] as String?,
+        description: j['description'] as String?,
+        rate: (j['rate'] as num?)?.toDouble() ?? 0,
+        taxRate: (j['tax_rate'] as num?)?.toDouble(),
+        hsnCode: j['hsn_code'] as String?,
+        unit: j['unit'] as String?,
+        status: '${j['status'] ?? 'active'}',
+      );
 }

@@ -105,4 +105,48 @@ void main() {
     expect(find.text('Sign in to your server'), findsOneWidget);
     expect(store.saved, isNull);
   });
+
+  testWidgets('the More grid opens the extra registers and a lead can move stage', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('More')));
+    await tester.pumpAndSettle();
+    expect(find.text('Leads'), findsOneWidget);
+    expect(find.text('Expenses'), findsOneWidget);
+
+    await tester.tap(find.text('Leads'));
+    await tester.pumpAndSettle();
+    expect(find.text('Globex'), findsOneWidget);
+
+    await tester.tap(find.text('Globex'));
+    await tester.pumpAndSettle();
+    expect(find.text('Move stage'), findsOneWidget);
+
+    // 'won' appears once (the chip); after the move the header badge also says it.
+    await tester.tap(find.text('won'));
+    await tester.pumpAndSettle();
+    expect(core.leadStage, 'won');
+    expect(find.text('won'), findsNWidgets(2));
+  });
+
+  testWidgets('a draft invoice can be marked sent from its detail screen', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Invoices')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('INV-00007'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mark sent'), findsOneWidget);
+
+    await tester.tap(find.text('Mark sent'));
+    await tester.pumpAndSettle();
+
+    expect(core.invoiceStatus, 'sent');
+    expect(find.text('Mark sent'), findsNothing);
+    expect(find.text('Record payment'), findsOneWidget);
+  });
 }

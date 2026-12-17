@@ -5,6 +5,7 @@ import 'app_scope.dart';
 import 'clients_tab.dart';
 import 'dashboard_tab.dart';
 import 'invoices_tab.dart';
+import 'more_tab.dart';
 import 'tasks_tab.dart';
 
 /// Signed-in shell: dashboard + the core registers in a bottom nav.
@@ -18,12 +19,12 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
 
-  static const _titles = ['Dashboard', 'Clients', 'Invoices', 'Tasks'];
+  static const _titles = ['Dashboard', 'Clients', 'Invoices', 'Tasks', 'More'];
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final tabs = [const DashboardTab(), const ClientsTab(), const InvoicesTab(), const TasksTab()];
+    final tabs = [const DashboardTab(), const ClientsTab(), const InvoicesTab(), const TasksTab(), const MoreTab()];
 
     return Scaffold(
       appBar: AppBar(
@@ -51,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Clients'),
           NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Invoices'),
           NavigationDestination(icon: Icon(Icons.task_alt_outlined), selectedIcon: Icon(Icons.task_alt), label: 'Tasks'),
+          NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'More'),
         ],
       ),
     );

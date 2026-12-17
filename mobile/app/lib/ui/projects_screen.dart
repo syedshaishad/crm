@@ -1,0 +1,62 @@
+import 'package:flutter/material.dart';
+
+import '../core/models.dart';
+import 'record_detail.dart';
+import 'register_screen.dart';
+import 'widgets.dart';
+
+class ProjectsScreen extends StatelessWidget {
+  const ProjectsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return RegisterScreen<Project>(
+      spec: RegisterSpec<Project>(
+        title: 'Projects',
+        path: 'api/v1/projects',
+        searchHint: 'Search projects',
+        emptyText: 'No projects yet',
+        filterParam: 'status',
+        filterValues: const ['new', 'in_progress', 'on_hold', 'completed', 'cancelled'],
+        fromJson: Project.fromJson,
+        tileBuilder: (context, p) => ListTile(
+          title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(p.client ?? 'No client', maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(money(p.budget), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            StatusBadge(p.status),
+          ]),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProjectDetailScreen(projectId: p.id))),
+        ),
+      ),
+    );
+  }
+}
+
+class ProjectDetailScreen extends StatelessWidget {
+  final int projectId;
+
+  const ProjectDetailScreen({super.key, required this.projectId});
+
+  @override
+  Widget build(BuildContext context) {
+    return RecordDetailScreen(
+      title: 'Project',
+      path: 'api/v1/projects',
+      id: projectId,
+      builder: (context, j, actions) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        RecordHeader(
+          title: '${j['name'] ?? ''}',
+          subtitle: '${j['client'] ?? ''}',
+          badge: StatusBadge('${j['status'] ?? 'new'}'),
+          rows: [
+            DetailRow(label: 'Budget', value: money((j['budget'] as num?) ?? 0)),
+            if (('${j['start_date'] ?? ''}').isNotEmpty) DetailRow(label: 'Starts', value: shortDate('${j['start_date']}')),
+            if (('${j['due_date'] ?? ''}').isNotEmpty) DetailRow(label: 'Due', value: shortDate('${j['due_date']}')),
+            if (('${j['description'] ?? ''}').isNotEmpty) DetailRow(label: 'About', value: '${j['description']}'),
+          ],
+        ),
+      ]),
+    );
+  }
+}

@@ -72,6 +72,7 @@ class InvoiceDetailScreen extends StatefulWidget {
 
 class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
   bool _loading = true;
+  bool _busy = false;
   String? _error;
   Invoice? _invoice;
 
@@ -98,6 +99,32 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
     });
   }
 
+  Future<void> _post(String path, JsonMap body, String okMessage) async {
+    setState(() => _busy = true);
+    final res = await AppScope.read(context).post(path, body);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coreErrorMessage(res.error))));
+      return;
+    }
+    await _load();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(okMessage)));
+  }
+
+  Future<void> _recordPayment(Invoice inv) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => PaymentForm(invoice: inv),
+    );
+    if (saved == true && mounted) {
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment recorded.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -113,38 +140,156 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
   }
 
   Widget _detail(Invoice inv) {
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-      SurfaceCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Text(inv.number, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
-            StatusBadge(inv.status),
+    final canWrite = AppScope.of(context).user?.canFull('billing') ?? false;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        SurfaceCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(inv.number, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+              StatusBadge(inv.status),
+            ]),
+            const SizedBox(height: 8),
+            DetailRow(label: 'Client', value: inv.client ?? 'Client #${inv.id}'),
+            DetailRow(label: 'Issued', value: shortDate(inv.issueDate)),
+            DetailRow(label: 'Due', value: shortDate(inv.dueDate)),
           ]),
-          const SizedBox(height: 8),
-          DetailRow(label: 'Client', value: inv.client ?? 'Client #${inv.id}'),
-          DetailRow(label: 'Issued', value: shortDate(inv.issueDate)),
-          DetailRow(label: 'Due', value: shortDate(inv.dueDate)),
+        ),
+        SurfaceCard(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            for (final it in inv.items)
+              ListTile(
+                dense: true,
+                title: Text(it.description, style: const TextStyle(fontWeight: FontWeight.w500)),
+                subtitle: Text('${it.qty} × ${money(it.rate)}'),
+                trailing: Text(money(it.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+          ]),
+        ),
+        SurfaceCard(
+          child: Column(children: [
+            DetailRow(label: 'Total', value: money(inv.total)),
+            DetailRow(label: 'Paid', value: money(inv.paid)),
+            DetailRow(label: 'Balance', value: money(inv.balance)),
+          ]),
+        ),
+        if (canWrite)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Column(children: [
+              if (inv.status == 'draft')
+                FilledButton.icon(
+                  onPressed: _busy ? null : () => _post('api/v1/invoices/${inv.id}/sent', const {}, 'Invoice marked as sent.'),
+                  icon: const Icon(Icons.send_outlined, size: 18),
+                  label: const Text('Mark sent'),
+                ),
+              if (inv.status != 'draft' && inv.balance > 0) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _recordPayment(inv),
+                  icon: const Icon(Icons.payments_outlined, size: 18),
+                  label: const Text('Record payment'),
+                ),
+              ],
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Bottom sheet to record a payment against one invoice.
+class PaymentForm extends StatefulWidget {
+  final Invoice invoice;
+
+  const PaymentForm({super.key, required this.invoice});
+
+  @override
+  State<PaymentForm> createState() => _PaymentFormState();
+}
+
+class _PaymentFormState extends State<PaymentForm> {
+  static const _methods = ['cash', 'bank', 'upi', 'card', 'razorpay', 'other'];
+
+  final _formKey = GlobalKey<FormState>();
+  late final _amount = TextEditingController(text: widget.invoice.balance.toStringAsFixed(2));
+  final _reference = TextEditingController();
+  final _notes = TextEditingController();
+  String _method = 'upi';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reference.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    setState(() => _busy = true);
+    final res = await AppScope.read(context).post('api/v1/payments', {
+      'invoice_id': widget.invoice.id,
+      'client_id': widget.invoice.clientId,
+      'amount': double.parse(_amount.text),
+      'method': _method,
+      'reference': _reference.text.trim().isEmpty ? null : _reference.text.trim(),
+      'notes': _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+      'paid_on': DateTime.now().toIso8601String().substring(0, 10),
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coreErrorMessage(res.error))));
+      return;
+    }
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final insets = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + insets),
+      child: Form(
+        key: _formKey,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Record payment · ${widget.invoice.number}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Amount', prefixText: '₹ '),
+            validator: (v) {
+              final n = double.tryParse(v ?? '');
+              if (n == null || n <= 0) return 'Enter an amount';
+              if (n > widget.invoice.balance + 0.009) return 'More than the balance (${money(widget.invoice.balance)})';
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _method,
+            decoration: const InputDecoration(labelText: 'Method'),
+            items: [for (final m in _methods) DropdownMenuItem(value: m, child: Text(m))],
+            onChanged: (v) => setState(() => _method = v ?? 'upi'),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(controller: _reference, decoration: const InputDecoration(labelText: 'Reference (UTR, cheque no… )')),
+          const SizedBox(height: 12),
+          TextFormField(controller: _notes, decoration: const InputDecoration(labelText: 'Notes')),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            child: _busy
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                : const Text('Save payment'),
+          ),
         ]),
       ),
-      SurfaceCard(
-        padding: EdgeInsets.zero,
-        child: Column(children: [
-          for (final it in inv.items)
-            ListTile(
-              dense: true,
-              title: Text(it.description, style: const TextStyle(fontWeight: FontWeight.w500)),
-              subtitle: Text('${it.qty} × ${money(it.rate)}'),
-              trailing: Text(money(it.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
-            ),
-        ]),
-      ),
-      SurfaceCard(
-        child: Column(children: [
-          DetailRow(label: 'Total', value: money(inv.total)),
-          DetailRow(label: 'Paid', value: money(inv.paid)),
-          DetailRow(label: 'Balance', value: money(inv.balance)),
-        ]),
-      ),
-    ]);
+    );
   }
 }
