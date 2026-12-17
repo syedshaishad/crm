@@ -214,4 +214,35 @@ void main() {
     expect(core.expenses.any((e) => e['title'] == 'Office chairs'), isTrue);
     expect(find.text('Office chairs'), findsOneWidget);
   });
+
+  testWidgets('an invoice can be created with a line item', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Invoices')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('New invoice'));
+    await tester.pumpAndSettle();
+
+    // Client dropdown.
+    await tester.tap(find.byType(DropdownButtonFormField<int>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Acme Corp').last);
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.widgetWithText(TextFormField, 'Description *'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Description *'), 'Consulting');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Rate (₹)'), '5000');
+    await tester.tap(find.text('Create invoice'));
+    await tester.pumpAndSettle();
+
+    final sent = core.lastInvoiceCreate;
+    expect(sent, isNotNull);
+    expect(sent!['client_id'], 1);
+    final items = sent['items'] as List;
+    expect(items, hasLength(1));
+    expect(items.first['description'], 'Consulting');
+    expect(items.first['rate'], 5000.0);
+  });
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import 'api_list.dart';
 import 'app_scope.dart';
+import 'invoice_form.dart';
 import 'widgets.dart';
 
 /// Invoice register with status filter chips.
@@ -16,31 +17,48 @@ class InvoicesTab extends StatefulWidget {
 class _InvoicesTabState extends State<InvoicesTab> {
   static const _statuses = ['all', 'draft', 'sent', 'partial', 'paid', 'overdue', 'cancelled'];
   String _status = 'all';
+  int _refresh = 0;
 
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      SizedBox(
-        height: 46,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          itemCount: _statuses.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (context, i) {
-            final s = _statuses[i];
-            return ChoiceChip(
-              label: Text(s == 'all' ? 'All' : s),
-              selected: _status == s,
-              onSelected: (_) => setState(() => _status = s),
-            );
-          },
+      Row(children: [
+        Expanded(
+          child: SizedBox(
+            height: 46,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              itemCount: _statuses.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final s = _statuses[i];
+                return ChoiceChip(
+                  label: Text(s == 'all' ? 'All' : s),
+                  selected: _status == s,
+                  onSelected: (_) => setState(() => _status = s),
+                );
+              },
+            ),
+          ),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.only(right: 16),
+          child: IconButton.filledTonal(
+            tooltip: 'New invoice',
+            onPressed: () async {
+              final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const InvoiceFormScreen()));
+              if (saved == true && mounted) setState(() => _refresh++);
+            },
+            icon: const Icon(Icons.add),
+          ),
+        ),
+      ]),
       Expanded(
         child: ApiList<Invoice>(
           path: 'api/v1/invoices',
           query: {if (_status != 'all') 'status': _status},
+          refreshToken: _refresh,
           fromJson: Invoice.fromJson,
           emptyText: _status == 'all' ? 'No invoices yet' : 'No $_status invoices',
           itemBuilder: (context, inv) => ListTile(

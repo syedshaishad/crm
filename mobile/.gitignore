@@ -22,3 +22,6 @@ app/linux/flutter/ephemeral/
 
 # Native artifacts copied in for local runs
 app/native/
+
+# Native libs copied in by build_android.ps1
+app/android/app/src/main/jniLibs/

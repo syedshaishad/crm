@@ -8,6 +8,7 @@ class FakeCore implements CoreApi {
   int loginCalls = 0;
   int getCalls = 0;
   String invoiceStatus = 'draft';
+  Map<String, dynamic>? lastInvoiceCreate;
   final List<Map<String, dynamic>> leads = [
     {..._leadBase, 'stage': 'new'},
   ];
@@ -182,6 +183,10 @@ class FakeCore implements CoreApi {
     }
     if (path.startsWith('api/v1/invoices/') && path.endsWith('/sent')) {
       invoiceStatus = 'sent';
+      return CoreResult.ok(invoiceJson);
+    }
+    if (path == 'api/v1/invoices') {
+      lastInvoiceCreate = body;
       return CoreResult.ok(invoiceJson);
     }
     if (path == 'api/v1/payments') {

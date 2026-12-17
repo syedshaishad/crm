@@ -89,6 +89,34 @@ because no MSVC build tools were available.
   architectures and link it from the Xcode project; `DynamicLibrary.process()`
   resolves the symbols at runtime.
 
+### Android build (verified on Windows, user-scope, no admin)
+
+Everything lives under `%USERPROFILE%\tools` (JDK + SDK/NDK) so no installer
+or admin rights are needed:
+
+```powershell
+# 1. JDK and Android SDK (once)
+#    JDK 17 zip from Adoptium -> ~\tools\jdk
+#    commandline-tools  -> ~\tools\android-sdk\cmdline-tools\latest
+#    sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+
+# 2. Rust core for the phone (arm64)
+rustup target add aarch64-linux-android
+cd rust
+.\build_android.ps1          # compiles + copies libcrm_core.so into jniLibs
+
+# 3. The APK
+$env:JAVA_HOME    = "$env:USERPROFILE\tools\jdk"
+$env:ANDROID_HOME = "$env:USERPROFILE\tools\android-sdk"
+cd app
+flutter build apk --release   # -> build\app\outputs\flutter-apk\app-release.apk
+```
+
+`build_android.ps1` uses the NDK's clang wrapper as the Rust linker and
+requires MinGW `gcc` on PATH for host build scripts (see Rust section above).
+Only `arm64-v8a` is built; add `armv7-linux-androideabi`/`x86_64-linux-android`
+targets and repeat for older or emulated devices.
+
 ### Flutter app
 
 ```powershell
