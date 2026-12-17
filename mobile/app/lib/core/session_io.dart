@@ -7,6 +7,7 @@ import 'dart:ffi';
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart';
 
 import 'bridge.dart';
 import 'core_api.dart';
@@ -49,13 +50,22 @@ class RustCore implements CoreApi {
     final completer = Completer<CoreResult>();
     _queue = _queue.then((_) async {
       try {
-        final raw = await Isolate.run(() => _isolateCall(op, _address, args));
+        final raw = await _runInIsolate(op, _address, args);
         completer.complete(_parseEnvelope(raw));
       } catch (e) {
+        // Keep the detail in the device log; the UI shows the friendly text.
+        debugPrint('CRM core call failed ($op): $e');
         completer.complete(const CoreResult.fail(CoreError(kind: 'internal', message: 'The CRM core is unreachable.')));
       }
     });
     return completer.future;
+  }
+
+  /// One FFI call in a worker isolate. Kept separate so the closure's context
+  /// holds only sendable values: a closure created next to a Completer would
+  /// otherwise carry it (contexts are chained) and Isolate.run would reject it.
+  Future<String> _runInIsolate(String op, int address, Map<String, String> args) {
+    return Isolate.run(() => _isolateCall(op, address, args));
   }
 
   @override

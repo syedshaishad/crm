@@ -57,9 +57,10 @@ impl ApiError {
     }
 }
 
-/// Turn what the user typed into a base URL: adds https:// when there is no
-/// scheme, validates it, drops the trailing slash but keeps a sub-path
-/// (a CRM can live at https://example.com/crm).
+/// Turn what the user typed into a base URL: validates it, drops the
+/// trailing slash but keeps a sub-path (a CRM can live at
+/// https://example.com/crm). A missing scheme defaults to https, except for
+/// local/private hosts (LAN servers speak plain http far more often).
 pub fn normalize_base_url(input: &str) -> Result<String, ApiError> {
     let t = input.trim().trim_end_matches('/');
     if t.is_empty() {
@@ -70,13 +71,31 @@ pub fn normalize_base_url(input: &str) -> Result<String, ApiError> {
     } else if t.contains("://") {
         return Err(ApiError::config("Use an http:// or https:// server address."));
     } else {
-        format!("https://{t}")
+        let probe = Url::parse(&format!("http://{t}")).map_err(|_| ApiError::config("That does not look like a server address."))?;
+        if is_local_host(probe.host_str().unwrap_or("")) {
+            format!("http://{t}")
+        } else {
+            format!("https://{t}")
+        }
     };
     let u = Url::parse(&with_scheme).map_err(|_| ApiError::config("That does not look like a server address."))?;
     if ! matches!(u.scheme(), "http" | "https") || u.host_str().is_none() {
         return Err(ApiError::config("Use an http:// or https:// server address."));
     }
     Ok(u.as_str().trim_end_matches('/').to_string())
+}
+
+/// Loopback, RFC 1918 and mDNS names: servers on the customer's own network.
+fn is_local_host(host: &str) -> bool {
+    let h = host.trim_matches(|c| c == '[' || c == ']').to_ascii_lowercase();
+    if h == "localhost" || h.ends_with(".local") {
+        return true;
+    }
+    match h.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(v4)) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
+        Ok(std::net::IpAddr::V6(v6)) => v6.is_loopback(),
+        Err(_) => false,
+    }
 }
 
 /// One logged-in (or about-to-log-in) server connection. Opaque to Dart.
@@ -211,6 +230,10 @@ mod tests {
         assert_eq!(normalize_base_url(" https://example.com/crm/ ").unwrap(), "https://example.com/crm");
         assert_eq!(normalize_base_url("http://192.168.1.5:8080").unwrap(), "http://192.168.1.5:8080");
         assert_eq!(normalize_base_url("https://example.com").unwrap(), "https://example.com");
+        // Local/private hosts default to plain http (LAN servers).
+        assert_eq!(normalize_base_url("192.168.1.111:8000").unwrap(), "http://192.168.1.111:8000");
+        assert_eq!(normalize_base_url("localhost:8000").unwrap(), "http://localhost:8000");
+        assert_eq!(normalize_base_url("10.0.0.5").unwrap(), "http://10.0.0.5");
         assert!(normalize_base_url("   ").is_err());
         assert!(normalize_base_url("ftp://example.com").is_err());
     }

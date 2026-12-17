@@ -62,6 +62,15 @@ class MobileAuthApiTest extends TestCase
         $this->postJson('/api/v1/login', ['email' => 'off@example.test', 'password' => 'secret-pass'])->assertStatus(403);
     }
 
+    public function test_login_accepts_a_differently_cased_email(): void
+    {
+        // Phone keyboards capitalize the first letter; emails are case-insensitive.
+        $this->user('staff@example.test');
+        $this->postJson('/api/v1/login', ['email' => 'Staff@Example.Test', 'password' => 'secret-pass'])
+            ->assertOk()
+            ->assertJsonStructure(['token']);
+    }
+
     public function test_two_factor_accounts_need_a_code_and_recovery_codes_are_single_use(): void
     {
         $this->user('2fa@example.test', [

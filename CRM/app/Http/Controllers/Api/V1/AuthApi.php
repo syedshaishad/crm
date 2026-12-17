@@ -34,11 +34,16 @@ class AuthApi extends BaseApi
             'code' => 'nullable|string|max:32',
             'device_name' => 'nullable|string|max:60',
         ]);
-        $user = User::where('email', $data['email'])->first();
+        // Emails are case-insensitive: phone keyboards love to capitalize the
+        // first letter, which used to fail the exact-match lookup.
+        $user = User::whereRaw('lower(email) = ?', [mb_strtolower(trim($data['email']))])->first();
         if ($user && ! $user->is_active) {
             return response()->json(['message' => 'This account has been disabled.'], 403);
         }
         if (! $user || ! Hash::check($data['password'], $user->password)) {
+            // Audit trail for failed sign-ins (never the password itself).
+            \Illuminate\Support\Facades\Log::warning('API login failed', ['email' => $data['email'], 'ip' => $r->ip()]);
+
             return response()->json(['message' => 'Invalid credentials.'], 401);
         }
         // Two-factor: same rules as the web login (TOTP or a single-use

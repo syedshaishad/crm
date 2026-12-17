@@ -16,9 +16,9 @@ CoreApi openCore(String baseUrl) {
   return WebCore._(normalized);
 }
 
-/// Mirrors the Rust normalization: add https:// when there is no scheme,
-/// reject non-http(s) schemes and empty hosts, drop the trailing slash but
-/// keep a sub-path.
+/// Mirrors the Rust normalization: adds a scheme when missing (http for
+/// local/private hosts, https otherwise), rejects non-http(s) schemes and
+/// empty hosts, drops the trailing slash but keeps a sub-path.
 String? normalizeBaseUrl(String input) {
   var t = input.trim();
   while (t.endsWith('/')) {
@@ -27,11 +27,25 @@ String? normalizeBaseUrl(String input) {
   if (t.isEmpty) return null;
   if (!t.startsWith('http://') && !t.startsWith('https://')) {
     if (t.contains('://')) return null;
-    t = 'https://$t';
+    final probe = Uri.tryParse('http://$t');
+    if (probe == null) return null;
+    t = (_isLocalHost(probe.host) ? 'http://' : 'https://') + t;
   }
   final u = Uri.tryParse(t);
   if (u == null || u.host.isEmpty) return null;
   return t;
+}
+
+bool _isLocalHost(String host) {
+  final h = host.toLowerCase();
+  if (h == 'localhost' || h.endsWith('.local')) return true;
+  final parts = h.split('.');
+  if (parts.length == 4 && parts.every((p) => int.tryParse(p) != null)) {
+    final a = int.parse(parts[0]);
+    final b = int.parse(parts[1]);
+    return a == 127 || a == 10 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31) || (a == 169 && b == 254);
+  }
+  return false;
 }
 
 class WebCore implements CoreApi {
