@@ -1,0 +1,184 @@
+import 'package:flutter/material.dart';
+
+import '../core/session.dart';
+import 'app_scope.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// Server + credential gate. The customer points the app at their own CRM
+/// installation and signs in with the same account they use on the web.
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _server = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _code = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  bool _busy = false;
+  bool _needsTwofa = false;
+  bool _obscure = true;
+  CoreError? _error;
+
+  @override
+  void dispose() {
+    _server.dispose();
+    _email.dispose();
+    _password.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final err = await AppScope.read(context).signIn(
+      serverUrl: _server.text.trim(),
+      email: _email.text.trim(),
+      password: _password.text,
+      code: _code.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = err;
+      _needsTwofa = err?.needsTwofa ?? false;
+      if (_needsTwofa) _code.text = '';
+    });
+    if (err == null) {
+      _password.clear();
+      _code.clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Form(
+                key: _formKey,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const BrandMark(),
+                  const SizedBox(height: 28),
+                  const Text('Sign in to your server', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Use the address of your CRM installation and the same login you use on the web.',
+                    style: TextStyle(color: Colors.black54),
+                  ),
+                  const SizedBox(height: 24),
+                  TextFormField(
+                    controller: _server,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Server address',
+                      hintText: 'https://crm.example.com',
+                      prefixIcon: Icon(Icons.dns_outlined),
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your server address' : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    autocorrect: false,
+                    decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
+                    validator: (v) => (v == null || !v.contains('@')) ? 'Enter your email' : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _password,
+                    obscureText: _obscure,
+                    onFieldSubmitted: (_) => _submit(),
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () => setState(() => _obscure = !_obscure),
+                      ),
+                    ),
+                    validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
+                  ),
+                  if (_needsTwofa) ...[
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _code,
+                      keyboardType: TextInputType.number,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Two-factor code',
+                        hintText: '123456 or a recovery code',
+                        prefixIcon: Icon(Icons.shield_outlined),
+                      ),
+                    ),
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(10)),
+                      child: Row(children: [
+                        const Icon(Icons.error_outline, size: 18, color: Color(0xFFB91C1C)),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(coreErrorMessage(_error), style: const TextStyle(color: Color(0xFF7F1D1D)))),
+                      ]),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                        : const Text('Sign in'),
+                  ),
+                  const SizedBox(height: 14),
+                  const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(Icons.lock, size: 13, color: Colors.black38),
+                    SizedBox(width: 5),
+                    Flexible(child: Text('Your data stays on your server.', style: TextStyle(color: Colors.black38, fontSize: 12.5))),
+                  ]),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// First frame while the saved session is restored.
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: pageBackground,
+      body: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          BrandMark(),
+          SizedBox(height: 22),
+          SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4)),
+        ]),
+      ),
+    );
+  }
+}

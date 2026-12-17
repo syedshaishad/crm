@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+
+import '../core/session.dart';
+import 'theme.dart';
+
+/// ₹1,23,456.78 style amount, no locale package needed.
+String money(num value) {
+  final negative = value < 0;
+  final s = value.abs().toStringAsFixed(2);
+  final dot = s.indexOf('.');
+  final whole = s.substring(0, dot);
+  final decimals = s.substring(dot);
+  final buf = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    final left = whole.length - i;
+    buf.write(whole[i]);
+    if (left > 1 && left % 2 == 0 && i < whole.length - 1 && left > 3) buf.write(',');
+  }
+  return '${negative ? '-' : ''}₹$buf$decimals';
+}
+
+/// j M Y for ISO dates coming from the API.
+String shortDate(String? iso) {
+  if (iso == null || iso.isEmpty) return '—';
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${d.day} ${months[d.month - 1]} ${d.year}';
+}
+
+class StatusBadge extends StatelessWidget {
+  final String status;
+
+  const StatusBadge(this.status, {super.key});
+
+  static const _colors = <String, Color>{
+    'draft': Color(0xFF6B7280),
+    'sent': Color(0xFF2563EB),
+    'partial': Color(0xFFB45309),
+    'paid': Color(0xFF15803D),
+    'overdue': Color(0xFFB91C1C),
+    'cancelled': Color(0xFF6B7280),
+    'todo': Color(0xFF6B7280),
+    'in_progress': Color(0xFF2563EB),
+    'review': Color(0xFFB45309),
+    'done': Color(0xFF15803D),
+    'active': Color(0xFF15803D),
+    'inactive': Color(0xFF6B7280),
+    'accepted': Color(0xFF15803D),
+    'declined': Color(0xFFB91C1C),
+    'expired': Color(0xFFB91C1C),
+    'open': Color(0xFF2563EB),
+    'applied': Color(0xFF15803D),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _colors[status] ?? const Color(0xFF6B7280);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+      child: Text(
+        status.replaceAll('_', ' '),
+        style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.2),
+      ),
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  final String message;
+  final IconData icon;
+
+  const EmptyState({super.key, required this.message, this.icon = Icons.inbox_outlined});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 42, color: Colors.black26),
+          const SizedBox(height: 10),
+          Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+        ]),
+      ),
+    );
+  }
+}
+
+class ErrorBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback? onRetry;
+
+  const ErrorBanner({super.key, required this.message, this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        const Icon(Icons.error_outline, color: Color(0xFFB91C1C)),
+        const SizedBox(width: 10),
+        Expanded(child: Text(message, style: const TextStyle(color: Color(0xFF7F1D1D)))),
+        if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Retry')),
+      ]),
+    );
+  }
+}
+
+class LoadingList extends StatelessWidget {
+  const LoadingList({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+}
+
+/// Small label + value pair used on detail sheets.
+class DetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Widget? trailing;
+
+  const DetailRow({super.key, required this.label, required this.value, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 110, child: Text(label, style: const TextStyle(color: Colors.black54, fontSize: 13))),
+        Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500))),
+        if (trailing != null) trailing!,
+      ]),
+    );
+  }
+}
+
+/// Shared page padding + white surface for tab content.
+class SurfaceCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+
+  const SurfaceCard({super.key, required this.child, this.padding = const EdgeInsets.all(16)});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: padding,
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: child,
+    );
+  }
+}
+
+/// Reusable error text for [CoreError] results: the server's message is
+/// already human-friendly, so only empty cases need a fallback.
+String coreErrorMessage(CoreError? e) {
+  if (e == null) return 'Something went wrong.';
+  return e.message;
+}
+
+/// Branded heading used by the login gate and splash.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(color: brandColor, borderRadius: BorderRadius.circular(12)),
+        child: const Icon(Icons.insights_rounded, color: Colors.white),
+      ),
+      const SizedBox(width: 12),
+      const Text('CRM', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+    ]);
+  }
+}

@@ -1,0 +1,101 @@
+import 'package:flutter/foundation.dart';
+
+import 'auth_store.dart';
+import 'models.dart';
+import 'session.dart';
+
+/// App-wide session state: restores the saved login, signs in against the
+/// customer's server, exposes API calls and signs out.
+class AppState extends ChangeNotifier {
+  final AuthStore store;
+  final CoreApi Function(String baseUrl) createCore;
+
+  CoreApi? _core;
+  UserProfile? user;
+  ServerInfo? server;
+  String? serverUrl;
+  bool ready = false;
+
+  AppState({required this.store, required this.createCore});
+
+  bool get signedIn => user != null;
+
+  /// Restore a previous login from secure storage and validate the token.
+  Future<void> restore() async {
+    final saved = await store.read();
+    if (saved != null && saved.token.isNotEmpty && saved.serverUrl.isNotEmpty) {
+      try {
+        final core = createCore(saved.serverUrl);
+        await core.setToken(saved.token);
+        final res = await core.me();
+        if (res.ok) {
+          _core = core;
+          serverUrl = saved.serverUrl;
+          server = saved.server;
+          user = UserProfile.fromJson((res.data as JsonMap?)?['user'] as JsonMap? ?? saved.user.toJson());
+        } else if (res.error?.isAuthError == true) {
+          // Expired or revoked token: ask for credentials again.
+          await store.clear();
+        } else {
+          // Offline or server down: keep the saved identity so the shell
+          // renders; the next API call surfaces the error.
+          _core = core;
+          serverUrl = saved.serverUrl;
+          server = saved.server;
+          user = saved.user;
+        }
+      } catch (_) {
+        await store.clear();
+      }
+    }
+    ready = true;
+    notifyListeners();
+  }
+
+  /// Sign in; returns the error to show, or null on success.
+  Future<CoreError?> signIn({required String serverUrl, required String email, required String password, String code = ''}) async {
+    final CoreApi core;
+    try {
+      core = createCore(serverUrl);
+    } catch (e) {
+      return CoreError(kind: 'config', message: 'Could not start the CRM core: $e');
+    }
+    final res = await core.login(email: email, password: password, code: code, deviceName: 'CRM mobile');
+    if (!res.ok) {
+      return res.error ?? const CoreError(kind: 'internal', message: 'Sign in failed.');
+    }
+    final data = res.data as JsonMap? ?? const {};
+    _core = core;
+    this.serverUrl = serverUrl;
+    server = ServerInfo.fromJson((data['server'] as JsonMap?) ?? const {});
+    user = UserProfile.fromJson((data['user'] as JsonMap?) ?? const {});
+    await store.save(SavedAuth(token: '${data['token']}', serverUrl: serverUrl, user: user!, server: server!));
+    notifyListeners();
+    return null;
+  }
+
+  Future<void> signOut() async {
+    final core = _core;
+    if (core != null) {
+      try {
+        await core.logout();
+      } catch (_) {}
+      try {
+        await core.dispose();
+      } catch (_) {}
+    }
+    await store.clear();
+    _core = null;
+    user = null;
+    server = null;
+    serverUrl = null;
+    notifyListeners();
+  }
+
+  Future<CoreResult> get(String path) async => _core?.get(path) ?? _notSignedIn();
+
+  Future<CoreResult> post(String path, JsonMap body) async => _core?.post(path, body) ?? _notSignedIn();
+
+  static Future<CoreResult> _notSignedIn() async =>
+      const CoreResult.fail(CoreError(kind: 'config', message: 'Not signed in.'));
+}

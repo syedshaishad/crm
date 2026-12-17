@@ -1,0 +1,15 @@
+analyzer:
+  language:
+    strict-casts: false
+  errors:
+    unused_import: warning
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - windows/**
+linter:
+  rules:
+    - prefer_const_constructors
+    - prefer_final_fields
+    - unnecessary_const
