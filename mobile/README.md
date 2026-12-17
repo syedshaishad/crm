@@ -43,6 +43,10 @@ mobile/
   the ABI stable without a codegen step.
 - **The server is the source of truth.** The app is online-only for now: lists
   are fetched from the v1 API, nothing is cached locally except the session.
+- **Web preview.** Browsers have no `dart:ffi`, so on the web the app uses
+  `session_web.dart` (plain `http` calls with the same JSON envelope) behind a
+  conditional import. The Rust core remains the real path on Android, iOS and
+  desktop; the preview exists to click through the UI in Chrome.
 
 ### Server side
 

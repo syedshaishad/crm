@@ -10,14 +10,7 @@ import 'ui/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final state = AppState(
-    store: SecureAuthStore(),
-    createCore: (baseUrl) {
-      final core = RustCore.open(baseUrl);
-      if (core == null) throw StateError('Invalid server address');
-      return core;
-    },
-  );
+  final state = AppState(store: SecureAuthStore(), createCore: openCore);
   runApp(CrmApp(state: state));
   state.restore();
 }

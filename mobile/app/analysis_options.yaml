@@ -8,6 +8,7 @@ analyzer:
     - android/**
     - ios/**
     - windows/**
+    - web/**
 linter:
   rules:
     - prefer_const_constructors

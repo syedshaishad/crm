@@ -1,4 +1,3 @@
-import 'package:crm_mobile/core/models.dart';
 import 'package:crm_mobile/core/session.dart';
 
 /// In-memory stand-in for the Rust core so widget tests never load a native

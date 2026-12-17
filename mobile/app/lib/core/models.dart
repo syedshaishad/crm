@@ -1,7 +1,10 @@
 /// Typed models for the API payloads the app renders.
 library;
 
-typedef JsonMap = Map<String, dynamic>;
+import 'core_api.dart';
+
+// The models' factories speak JsonMap, so callers get the typedef with them.
+export 'core_api.dart' show JsonMap;
 
 class ServerInfo {
   final String name;
