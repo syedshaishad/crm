@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuthApi;
 use App\Http\Controllers\Api\V1\ClientApi;
 use App\Http\Controllers\Api\V1\ExpenseApi;
 use App\Http\Controllers\Api\V1\InvoiceApi;
@@ -15,8 +16,18 @@ use Illuminate\Support\Facades\Route;
 // (an un-prefixed apiResource would steal names like clients.show).
 // api.json (global) forces JSON even without an Accept header; api.active blocks
 // deactivated users' tokens; throttle caps integrations at 120 req/min.
+// Native clients (the Flutter app) sign in with the customer's own server
+// credentials. No license gate here on purpose: like the web login, a blocked
+// install must still be reachable so an admin can sign in and fix it.
+Route::middleware(['installed', 'throttle:10,1'])->prefix('v1')->name('api.')->group(function () {
+    Route::get('server', [AuthApi::class, 'server'])->name('server');
+    Route::post('login', [AuthApi::class, 'login'])->name('login');
+});
+
 Route::middleware(['installed', 'auth:sanctum', 'api.active', 'license', 'module', 'throttle:120,1'])->prefix('v1')->name('api.')->group(function () {
     Route::get('ping', fn () => ['ok' => true, 'version' => app_version()])->name('ping');
+    Route::get('me', [AuthApi::class, 'me'])->name('me');
+    Route::post('logout', [AuthApi::class, 'logout'])->name('logout');
 
     // Read-only surface: any valid token (full or read-only scope).
     // Each resource is additionally gated by the owner's module permission.

@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+- Mobile API login: native clients can now sign in with the customer's own
+  server credentials (`POST /api/v1/login` mints a Sanctum token, with the
+  same disabled-account and two-factor rules as the web login), plus
+  `GET /api/v1/server` handshake, `GET /api/v1/me` and `POST /api/v1/logout`
+  (revokes only that device's token). Covered by 5 feature tests.
+
 - Third audit pass (bugs, authorization and performance) with regression tests:
   - **Authorization/ownership**: payments, credit notes and recurring invoice
     profiles are scoped to the staff member who owns them (managers/admins
