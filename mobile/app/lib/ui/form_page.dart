@@ -90,8 +90,9 @@ class LabeledField extends StatelessWidget {
   final bool email;
   final bool multiline;
   final String? hint;
+  final TextInputType? keyboard;
 
-  const LabeledField({super.key, required this.label, required this.controller, this.required = false, this.email = false, this.multiline = false, this.hint});
+  const LabeledField({super.key, required this.label, required this.controller, this.required = false, this.email = false, this.multiline = false, this.hint, this.keyboard});
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +102,7 @@ class LabeledField extends StatelessWidget {
         controller: controller,
         minLines: multiline ? 2 : 1,
         maxLines: multiline ? 5 : 1,
-        keyboardType: email ? TextInputType.emailAddress : (multiline ? TextInputType.multiline : TextInputType.text),
+        keyboardType: keyboard ?? (email ? TextInputType.emailAddress : (multiline ? TextInputType.multiline : TextInputType.text)),
         decoration: InputDecoration(labelText: required ? '$label *' : label, hintText: hint),
         validator: (v) {
           final t = v?.trim() ?? '';

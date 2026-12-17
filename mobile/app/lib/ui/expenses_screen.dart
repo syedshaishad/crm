@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
+import 'expense_form.dart';
 import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
@@ -19,6 +20,7 @@ class ExpensesScreen extends StatelessWidget {
         filterParam: 'status',
         filterValues: const ['pending', 'approved', 'rejected'],
         fromJson: Expense.fromJson,
+        createForm: () => const ExpenseFormScreen(),
         tileBuilder: (context, e) => ListTile(
           title: Text(e.title, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text([e.number, if ((e.vendor ?? '').isNotEmpty) e.vendor!].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -59,6 +61,7 @@ class ExpenseDetailScreen extends StatelessWidget {
             if (('${j['notes'] ?? ''}').isNotEmpty) DetailRow(label: 'Notes', value: '${j['notes']}'),
           ],
         ),
+        EditRecordButton(label: 'Edit expense', form: () => ExpenseFormScreen(expenseId: expenseId), reload: actions.reload),
       ]),
     );
   }

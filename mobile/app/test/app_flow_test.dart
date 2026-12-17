@@ -192,4 +192,26 @@ void main() {
 
     expect(find.text('Globex Updated'), findsOneWidget);
   });
+
+  testWidgets('an expense can be created from its register', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('More')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Expenses'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Office chairs');
+    await tester.enterText(find.byType(TextFormField).at(2), '15000');
+    await tester.tap(find.text('Create expense'));
+    await tester.pumpAndSettle();
+
+    expect(core.expenses.any((e) => e['title'] == 'Office chairs'), isTrue);
+    expect(find.text('Office chairs'), findsOneWidget);
+  });
 }

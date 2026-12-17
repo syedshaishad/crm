@@ -23,12 +23,14 @@ class MoreTab extends StatelessWidget {
       ('Products', Icons.inventory_2_outlined, () => const ProductsScreen()),
     ];
 
-    return GridView.count(
+    return GridView(
       padding: const EdgeInsets.all(16),
-      crossAxisCount: 2,
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 1.55,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 220,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 1.55,
+      ),
       children: [
         for (final e in entries)
           _Tile(

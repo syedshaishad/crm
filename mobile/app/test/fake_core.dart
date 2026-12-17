@@ -14,6 +14,9 @@ class FakeCore implements CoreApi {
   final List<Map<String, dynamic>> clients = [
     Map.of(clientJson),
   ];
+  final List<Map<String, dynamic>> expenses = [
+    Map.of(expenseJson),
+  ];
 
   String get leadStage => '${leads.first['stage']}';
 
@@ -141,8 +144,11 @@ class FakeCore implements CoreApi {
     if (path.startsWith('api/v1/projects')) return CoreResult.ok(_page([projectJson]));
     if (path.startsWith('api/v1/payments/')) return const CoreResult.ok(paymentJson);
     if (path.startsWith('api/v1/payments')) return CoreResult.ok(_page([paymentJson]));
-    if (path.startsWith('api/v1/expenses/')) return const CoreResult.ok(expenseJson);
-    if (path.startsWith('api/v1/expenses')) return CoreResult.ok(_page([expenseJson]));
+    if (path.startsWith('api/v1/expenses/')) {
+      final id = int.tryParse(path.split('/').last) ?? 0;
+      return CoreResult.ok(expenses.firstWhere((row) => row['id'] == id, orElse: () => expenses.first));
+    }
+    if (path.startsWith('api/v1/expenses')) return CoreResult.ok(_page(expenses));
     if (path.startsWith('api/v1/proposals/')) return const CoreResult.ok(proposalJson);
     if (path.startsWith('api/v1/proposals')) return CoreResult.ok(_page([proposalJson]));
     if (path.startsWith('api/v1/products/')) return const CoreResult.ok(productJson);
@@ -167,6 +173,11 @@ class FakeCore implements CoreApi {
     if (path == 'api/v1/clients') {
       final row = {...clientJson, 'id': 60, ...body};
       clients.add(row);
+      return CoreResult.ok(row);
+    }
+    if (path == 'api/v1/expenses') {
+      final row = {...expenseJson, 'id': 70, ...body};
+      expenses.add(row);
       return CoreResult.ok(row);
     }
     if (path.startsWith('api/v1/invoices/') && path.endsWith('/sent')) {

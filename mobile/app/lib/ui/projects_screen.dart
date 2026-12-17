@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
+import 'project_form.dart';
 import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
@@ -19,6 +20,7 @@ class ProjectsScreen extends StatelessWidget {
         filterParam: 'status',
         filterValues: const ['new', 'in_progress', 'on_hold', 'completed', 'cancelled'],
         fromJson: Project.fromJson,
+        createForm: () => const ProjectFormScreen(),
         tileBuilder: (context, p) => ListTile(
           title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(p.client ?? 'No client', maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -56,6 +58,7 @@ class ProjectDetailScreen extends StatelessWidget {
             if (('${j['description'] ?? ''}').isNotEmpty) DetailRow(label: 'About', value: '${j['description']}'),
           ],
         ),
+        EditRecordButton(label: 'Edit project', form: () => ProjectFormScreen(projectId: projectId), reload: actions.reload),
       ]),
     );
   }

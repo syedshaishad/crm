@@ -84,6 +84,30 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
   }
 }
 
+/// Pushes an edit form and reloads the record when it saves.
+class EditRecordButton extends StatelessWidget {
+  final String label;
+  final Widget Function() form;
+  final Future<void> Function() reload;
+
+  const EditRecordButton({super.key, required this.label, required this.form, required this.reload});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: OutlinedButton.icon(
+        onPressed: () async {
+          final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => form()));
+          if (saved == true) await reload();
+        },
+        icon: const Icon(Icons.edit_outlined, size: 18),
+        label: Text(label),
+      ),
+    );
+  }
+}
+
 /// Standard header card for a record: title line + label/value rows.
 class RecordHeader extends StatelessWidget {
   final String title;
