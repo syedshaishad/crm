@@ -117,6 +117,53 @@ requires MinGW `gcc` on PATH for host build scripts (see Rust section above).
 Only `arm64-v8a` is built; add `armv7-linux-androideabi`/`x86_64-linux-android`
 targets and repeat for older or emulated devices.
 
+### iOS on a Mac
+
+The Dart side already picks `DynamicLibrary.process()` on iOS, so the Rust core
+just has to be linked into the Runner binary.
+
+1. **Get the project on the Mac** (git clone, or `scp -r` from this machine).
+2. **Toolchain**: Xcode from the App Store (+ `xcode-select --install`),
+   Flutter (see flutter.dev), Rust via rustup, CocoaPods (`brew install cocoapods`
+   or `gem install cocoapods`).
+3. **Build the Rust core**: `cd rust && ./build_ios.sh` - creates
+   `app/ios/Runner/libcrm_core_device.a` and `libcrm_core_sim.a`.
+4. **Link it in Xcode** (`ios/Runner.xcworkspace`, target Runner):
+   - Build Phases → + → New Run Script Phase (before "Embed Frameworks"),
+     with:
+     ```bash
+     if [[ "$SDK_NAME" == *simulator* ]]; then
+       cp "${SRCROOT}/Runner/libcrm_core_sim.a" "${BUILT_PRODUCTS_DIR}/libcrm_core.a"
+     else
+       cp "${SRCROOT}/Runner/libcrm_core_device.a" "${BUILT_PRODUCTS_DIR}/libcrm_core.a"
+     fi
+     ```
+   - Build Settings → Other Linker Flags → add
+     `-force_load $(BUILT_PRODUCTS_DIR)/libcrm_core.a`
+     (required: nothing references the Rust symbols at link time, Dart resolves
+     them at runtime, so the linker would otherwise strip them).
+   - Signing & Capabilities → pick your Team for device builds
+     (the simulator needs no signing).
+5. **Run**: `cd app && flutter run -d ios` (or `flutter build ipa` for a
+   distributable).
+
+### Driving the Mac from this Windows machine (optional)
+
+I can work on the Mac over SSH if you enable it:
+
+1. On the Mac: System Settings → General → Sharing → **Remote Login** on.
+2. Paste this public key into `~/.ssh/authorized_keys` on the Mac (create the
+   folder with `mkdir -p ~/.ssh && chmod 700 ~/.ssh`):
+
+   ```
+   ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHz5gA/4Qht1jNbV2M3QCQnHOfDbb+KrsPSsbhYmS80q opencode-windows-to-mac
+   ```
+
+3. Tell me the Mac's username and IP/hostname (e.g. `ssh syed@192.168.1.120`).
+
+Then I can install the toolchain, build and verify iOS from here - though Xcode
+itself still has to be installed/interactively signed in by you.
+
 ### Flutter app
 
 ```powershell
