@@ -22,7 +22,7 @@ class PaymentsScreen extends StatelessWidget {
         tileBuilder: (context, p) => ListTile(
           title: Text('${p.number} · ${money(p.amount)}', style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text([p.client ?? '', p.invoice ?? ''].where((s) => s.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Text(shortDate(p.paidOn), style: const TextStyle(color: Colors.black45, fontSize: 12)),
+          trailing: Text(shortDate(p.paidOn), style: TextStyle(color: Theme.of(context).colorScheme.outline, fontSize: 12)),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PaymentDetailScreen(paymentId: p.id))),
         ),
       ),

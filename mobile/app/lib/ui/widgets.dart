@@ -46,11 +46,20 @@ class StatusBadge extends StatelessWidget {
     'done': Color(0xFF15803D),
     'active': Color(0xFF15803D),
     'inactive': Color(0xFF6B7280),
+    'new': Color(0xFF2563EB),
+    'contacted': Color(0xFF2563EB),
+    'qualified': Color(0xFF7C3AED),
+    'proposal': Color(0xFFB45309),
+    'won': Color(0xFF15803D),
+    'lost': Color(0xFFB91C1C),
     'accepted': Color(0xFF15803D),
     'declined': Color(0xFFB91C1C),
     'expired': Color(0xFFB91C1C),
     'open': Color(0xFF2563EB),
     'applied': Color(0xFF15803D),
+    'pending': Color(0xFFB45309),
+    'approved': Color(0xFF15803D),
+    'rejected': Color(0xFFB91C1C),
   };
 
   @override
@@ -58,7 +67,7 @@ class StatusBadge extends StatelessWidget {
     final color = _colors[status] ?? const Color(0xFF6B7280);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
       child: Text(
         status.replaceAll('_', ' '),
         style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.2),
@@ -75,13 +84,14 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 42, color: Colors.black26),
+          Icon(icon, size: 42, color: scheme.outline),
           const SizedBox(height: 10),
-          Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+          Text(message, textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
         ]),
       ),
     );
@@ -96,15 +106,16 @@ class ErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: BorderRadius.circular(12)),
       child: Row(children: [
-        const Icon(Icons.error_outline, color: Color(0xFFB91C1C)),
+        Icon(Icons.error_outline, color: scheme.onErrorContainer),
         const SizedBox(width: 10),
-        Expanded(child: Text(message, style: const TextStyle(color: Color(0xFF7F1D1D)))),
-        if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Retry')),
+        Expanded(child: Text(message, style: TextStyle(color: scheme.onErrorContainer))),
+        if (onRetry != null) TextButton(onPressed: onRetry, style: TextButton.styleFrom(foregroundColor: scheme.onErrorContainer), child: const Text('Retry')),
       ]),
     );
   }
@@ -127,10 +138,11 @@ class DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 110, child: Text(label, style: const TextStyle(color: Colors.black54, fontSize: 13))),
+        SizedBox(width: 110, child: Text(label, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13))),
         Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500))),
         if (trailing != null) trailing!,
       ]),
@@ -138,7 +150,7 @@ class DetailRow extends StatelessWidget {
   }
 }
 
-/// Shared page padding + white surface for tab content.
+/// Shared page padding + surface for tab content.
 class SurfaceCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -150,7 +162,7 @@ class SurfaceCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       padding: padding,
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16)),
       child: child,
     );
   }

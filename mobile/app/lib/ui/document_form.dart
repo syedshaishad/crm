@@ -276,7 +276,7 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12)),
       child: Column(children: [
         Row(children: [
           const Text('Item', style: TextStyle(fontWeight: FontWeight.w600)),

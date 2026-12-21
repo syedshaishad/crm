@@ -76,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(state.user?.name ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                  Text('${state.user?.email ?? ''} · ${state.user?.role ?? ''}', style: const TextStyle(color: Colors.black54, fontSize: 13)),
+                  Text('${state.user?.email ?? ''} · ${state.user?.role ?? ''}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
                 ]),
               ),
             ]),
@@ -84,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const Divider(),
             const SizedBox(height: 8),
             Row(children: [
-              const Icon(Icons.dns_outlined, size: 18, color: Colors.black54),
+              Icon(Icons.dns_outlined, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
               const SizedBox(width: 8),
               Expanded(child: Text(state.serverUrl ?? '', style: const TextStyle(fontSize: 13))),
             ]),
@@ -92,7 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 4),
               Padding(
                 padding: const EdgeInsets.only(left: 26),
-                child: Text('${state.server!.name} · v${state.server!.version}', style: const TextStyle(fontSize: 12.5, color: Colors.black54)),
+                child: Text('${state.server!.name} · v${state.server!.version}', style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ),
             ],
             const SizedBox(height: 16),

@@ -125,7 +125,7 @@ class RecordHeader extends StatelessWidget {
           Expanded(child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
           if (badge != null) badge!,
         ]),
-        if ((subtitle ?? '').isNotEmpty) Text(subtitle!, style: const TextStyle(color: Colors.black54)),
+        if ((subtitle ?? '').isNotEmpty) Text(subtitle!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 8),
         ...rows,
       ]),

@@ -47,7 +47,7 @@ class _TasksTabState extends State<TasksTab> {
           itemBuilder: (context, t) => ListTile(
             leading: Icon(
               t.status == 'done' ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: t.status == 'done' ? const Color(0xFF15803D) : Colors.black26,
+              color: t.status == 'done' ? const Color(0xFF15803D) : Theme.of(context).colorScheme.outline,
             ),
             title: Text(t.title, style: TextStyle(fontWeight: FontWeight.w600, decoration: t.status == 'done' ? TextDecoration.lineThrough : null)),
             subtitle: Text(
@@ -175,7 +175,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ]),
           const SizedBox(height: 8),
           if ((task.description ?? '').isNotEmpty)
-            Text(task.description!, style: const TextStyle(color: Colors.black87, height: 1.4)),
+            Text(task.description!, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, height: 1.4)),
           const SizedBox(height: 8),
           if ((task.project ?? '').isNotEmpty) DetailRow(label: 'Project', value: task.project!),
           if ((task.assignedTo ?? '').isNotEmpty) DetailRow(label: 'Assigned', value: task.assignedTo!),

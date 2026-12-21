@@ -106,6 +106,25 @@ void main() {
     expect(store.saved, isNull);
   });
 
+  testWidgets('the shell renders in dark mode too', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    expect(find.textContaining('Welcome back, Ada'), findsOneWidget);
+    // The dashboard surfaces come from the theme, not hardcoded white.
+    final context = tester.element(find.textContaining('Welcome back, Ada'));
+    expect(Theme.of(context).brightness, Brightness.dark);
+    expect(Theme.of(context).scaffoldBackgroundColor, const Color(0xFF101114));
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Clients')));
+    await tester.pumpAndSettle();
+    expect(find.text('Acme Corp'), findsOneWidget);
+  });
+
   testWidgets('the More grid opens the extra registers and a lead can move stage', (tester) async {
     final core = FakeCore();
     await boot(tester, core);

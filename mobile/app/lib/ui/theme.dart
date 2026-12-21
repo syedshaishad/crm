@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 /// tabs and detail sheets all look like one product.
 const brandColor = Color(0xFF3D5AFE);
 
-ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: brandColor);
-  final background = const Color(0xFFF5F6FA);
+ThemeData buildTheme(Brightness brightness) {
+  final scheme = ColorScheme.fromSeed(seedColor: brandColor, brightness: brightness);
+  final background = brightness == Brightness.light ? const Color(0xFFF5F6FA) : const Color(0xFF101114);
 
   return ThemeData(
     useMaterial3: true,
@@ -34,7 +34,7 @@ ThemeData buildTheme() {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: scheme.surface,
-      indicatorColor: scheme.primary.withValues(alpha: 0.12),
+      indicatorColor: scheme.primary.withValues(alpha: 0.14),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),

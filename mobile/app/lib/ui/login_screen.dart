@@ -88,9 +88,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 28),
                   const Text('Sign in to your server', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Use the address of your CRM installation and the same login you use on the web.',
-                    style: TextStyle(color: Colors.black54),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 24),
                   TextFormField(
@@ -144,11 +144,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.errorContainer, borderRadius: BorderRadius.circular(10)),
                       child: Row(children: [
-                        const Icon(Icons.error_outline, size: 18, color: Color(0xFFB91C1C)),
+                        Icon(Icons.error_outline, size: 18, color: Theme.of(context).colorScheme.onErrorContainer),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(coreErrorMessage(_error), style: const TextStyle(color: Color(0xFF7F1D1D)))),
+                        Expanded(child: Text(coreErrorMessage(_error), style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer))),
                       ]),
                     ),
                   ],
@@ -160,10 +160,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         : const Text('Sign in'),
                   ),
                   const SizedBox(height: 14),
-                  const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(Icons.lock, size: 13, color: Colors.black38),
-                    SizedBox(width: 5),
-                    Flexible(child: Text('Your data stays on your server.', style: TextStyle(color: Colors.black38, fontSize: 12.5))),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(Icons.lock, size: 13, color: Theme.of(context).colorScheme.outline),
+                    const SizedBox(width: 5),
+                    Flexible(child: Text('Your data stays on your server.', style: TextStyle(color: Theme.of(context).colorScheme.outline, fontSize: 12.5))),
                   ]),
                 ]),
               ),

@@ -70,8 +70,11 @@ class _DashboardTabState extends State<DashboardTab> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Welcome back, ${user?.name.split(' ').first ?? ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text(server == null ? 'Connected to your server' : '${server.name} · v${server.version}', style: const TextStyle(color: Colors.black54, fontSize: 13)),
-                Text(state.serverUrl ?? '', style: const TextStyle(color: Colors.black38, fontSize: 12)),
+                Text(
+                  server == null ? 'Connected to your server' : '${server.name} · v${server.version}',
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
+                ),
+                Text(state.serverUrl ?? '', style: TextStyle(color: Theme.of(context).colorScheme.outline, fontSize: 12)),
               ]),
             ),
           ]),
@@ -152,12 +155,12 @@ class _Metric extends StatelessWidget {
     final color = tint ?? Theme.of(context).colorScheme.primary;
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, size: 20, color: color),
         const SizedBox(height: 10),
         FittedBox(child: Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.5))),
-        Text(label, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+        Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
       ]),
     );
   }
@@ -173,11 +176,11 @@ class _CountChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12)),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Text('$value', style: const TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(width: 6),
-        Flexible(child: Text(label, style: const TextStyle(color: Colors.black54, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)),
+        Flexible(child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)),
       ]),
     );
   }
@@ -219,7 +222,7 @@ class _TrendCard extends StatelessWidget {
                     Container(width: 9, height: barHeight((row['expenses'] as num?) ?? 0), decoration: BoxDecoration(color: _red.withValues(alpha: 0.7), borderRadius: const BorderRadius.vertical(top: Radius.circular(3)))),
                   ]),
                   const SizedBox(height: 6),
-                  Text('${row['label'] ?? ''}', style: const TextStyle(fontSize: 11, color: Colors.black45)),
+                  Text('${row['label'] ?? ''}', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.outline)),
                 ]),
               ),
           ]),
@@ -240,7 +243,7 @@ class _LegendDot extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
       const SizedBox(width: 4),
-      Text(label, style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+      Text(label, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
     ]);
   }
 }

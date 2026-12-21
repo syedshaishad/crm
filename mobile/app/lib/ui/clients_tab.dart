@@ -86,7 +86,7 @@ class _ClientsTabState extends State<ClientsTab> {
             subtitle: Text(c.email ?? c.phone ?? c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text(money(c.billed), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              const Text('billed', style: TextStyle(color: Colors.black38, fontSize: 11)),
+              Text('billed', style: TextStyle(color: Theme.of(context).colorScheme.outline, fontSize: 11)),
             ]),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: c.id, fallback: c))),
           ),
@@ -166,7 +166,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(c?.displayName ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                       if (c != null && (c.company ?? '').isNotEmpty && c.company != c.name)
-                        Text(c.name, style: const TextStyle(color: Colors.black54)),
+                        Text(c.name, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       const SizedBox(height: 10),
                       if (c != null && (c.email ?? '').isNotEmpty) DetailRow(label: 'Email', value: c.email!),
                       if (c != null && (c.phone ?? '').isNotEmpty) DetailRow(label: 'Phone', value: c.phone!),
@@ -187,7 +187,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
                     child: Text('Invoices', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                   ),
                   if (_invoices.isEmpty)
-                    const Padding(padding: EdgeInsets.all(20), child: Text('No invoices for this client yet.', style: TextStyle(color: Colors.black54)))
+                    Padding(padding: const EdgeInsets.all(20), child: Text('No invoices for this client yet.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)))
                   else
                     SurfaceCard(
                       padding: EdgeInsets.zero,
@@ -218,7 +218,7 @@ class _MoneyCol extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+      Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
       const SizedBox(height: 4),
       FittedBox(child: Text(money(value), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
     ]);

@@ -27,7 +27,9 @@ class CrmApp extends StatelessWidget {
       child: MaterialApp(
         title: 'CRM',
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        themeMode: ThemeMode.system,
         home: const _Gate(),
       ),
     );
