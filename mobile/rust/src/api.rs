@@ -187,6 +187,10 @@ impl Session {
         let payload = parse_body(body)?;
         self.send(self.client.put(self.url(path)).json(&payload))
     }
+
+    pub fn delete(&self, path: &str) -> Result<Value, ApiError> {
+        self.send(self.client.delete(self.url(path)))
+    }
 }
 
 fn parse_body(body: &str) -> Result<Value, ApiError> {
@@ -297,6 +301,16 @@ mod tests {
         let requests = handle.join().unwrap();
         assert!(requests[0].starts_with("PUT /api/v1/clients/1"));
         assert!(requests[0].contains("Renamed"));
+    }
+
+    #[test]
+    fn delete_sends_the_method() {
+        let (base, handle) = fake_server(vec![(200, r#"{"message":"Deleted."}"#)]);
+        let s = test_session(&base);
+        let v = s.delete("api/v1/clients/1").unwrap();
+        assert_eq!(v["message"], "Deleted.");
+        let requests = handle.join().unwrap();
+        assert!(requests[0].starts_with("DELETE /api/v1/clients/1"));
     }
 
     #[test]

@@ -151,6 +151,12 @@ pub extern "C" fn crm_put(s: *mut Session, path: *const c_char, body_json: *cons
     guard(|| envelope(with_session(s, |sess| sess.put(&read_c(path), &read_c(body_json)), Err(ApiError::config("Session is closed.")))))
 }
 
+/// DELETE an API path (record removal).
+#[no_mangle]
+pub extern "C" fn crm_delete(s: *mut Session, path: *const c_char) -> *mut c_char {
+    guard(|| envelope(with_session(s, |sess| sess.delete(&read_c(path)), Err(ApiError::config("Session is closed.")))))
+}
+
 /// Free any string returned by this library.
 #[no_mangle]
 pub extern "C" fn crm_string_free(s: *mut c_char) {

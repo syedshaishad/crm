@@ -5,12 +5,20 @@ import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
 
-class PaymentsScreen extends StatelessWidget {
+class PaymentsScreen extends StatefulWidget {
   const PaymentsScreen({super.key});
+
+  @override
+  State<PaymentsScreen> createState() => _PaymentsScreenState();
+}
+
+class _PaymentsScreenState extends State<PaymentsScreen> {
+  int _refresh = 0;
 
   @override
   Widget build(BuildContext context) {
     return RegisterScreen<Payment>(
+      refreshToken: _refresh,
       spec: RegisterSpec<Payment>(
         title: 'Payments',
         path: 'api/v1/payments',
@@ -23,7 +31,10 @@ class PaymentsScreen extends StatelessWidget {
           title: Text('${p.number} · ${money(p.amount)}', style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text([p.client ?? '', p.invoice ?? ''].where((s) => s.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Text(shortDate(p.paidOn), style: TextStyle(color: Theme.of(context).colorScheme.outline, fontSize: 12)),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PaymentDetailScreen(paymentId: p.id))),
+          onTap: () async {
+            final gone = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PaymentDetailScreen(paymentId: p.id)));
+            if (gone == true && mounted) setState(() => _refresh++);
+          },
         ),
       ),
     );
@@ -54,6 +65,7 @@ class PaymentDetailScreen extends StatelessWidget {
             if (('${j['notes'] ?? ''}').isNotEmpty) DetailRow(label: 'Notes', value: '${j['notes']}'),
           ],
         ),
+        DeleteRecordButton(label: 'Delete payment', onDelete: actions.deleteRecord),
       ]),
     );
   }

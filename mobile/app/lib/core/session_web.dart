@@ -91,6 +91,9 @@ class WebCore implements CoreApi {
   Future<CoreResult> put(String path, JsonMap body) => _request('PUT', path, body);
 
   @override
+  Future<CoreResult> delete(String path) => _request('DELETE', path);
+
+  @override
   Future<CoreResult> setToken(String token) async {
     _token = token.isEmpty ? null : token;
     return const CoreResult.ok({'ok': true});

@@ -175,6 +175,26 @@ String coreErrorMessage(CoreError? e) {
   return e.message;
 }
 
+/// Shared confirm dialog for destructive record deletes.
+Future<bool> confirmDelete(BuildContext context) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Delete this record?'),
+      content: const Text('This removes it from your CRM. On the server it is kept in Trash, where a manager can restore it.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  return result == true;
+}
+
 /// Branded heading used by the login gate and splash.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key});

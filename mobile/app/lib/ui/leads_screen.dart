@@ -6,12 +6,20 @@ import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
 
-class LeadsScreen extends StatelessWidget {
+class LeadsScreen extends StatefulWidget {
   const LeadsScreen({super.key});
+
+  @override
+  State<LeadsScreen> createState() => _LeadsScreenState();
+}
+
+class _LeadsScreenState extends State<LeadsScreen> {
+  int _refresh = 0;
 
   @override
   Widget build(BuildContext context) {
     return RegisterScreen<Lead>(
+      refreshToken: _refresh,
       spec: RegisterSpec<Lead>(
         title: 'Leads',
         path: 'api/v1/leads',
@@ -28,7 +36,10 @@ class LeadsScreen extends StatelessWidget {
             Text(money(l.value), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
             StatusBadge(l.stage),
           ]),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LeadDetailScreen(leadId: l.id))),
+          onTap: () async {
+            final gone = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => LeadDetailScreen(leadId: l.id)));
+            if (gone == true && mounted) setState(() => _refresh++);
+          },
         ),
       ),
     );
@@ -78,6 +89,7 @@ class LeadDetailScreen extends StatelessWidget {
                 label: const Text('Edit lead'),
               ),
             ),
+          if (actions.canWrite) DeleteRecordButton(label: 'Delete lead', onDelete: actions.deleteRecord),
           if (actions.canWrite)
             SurfaceCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

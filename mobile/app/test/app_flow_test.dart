@@ -304,4 +304,50 @@ void main() {
     expect(updated, isNotNull);
     expect((updated!['items'] as List).first['rate'], 6000.0);
   });
+
+  testWidgets('an expense can be deleted from its detail screen', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('More')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Expenses'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Domain renewal'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Delete expense'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this record?'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(core.deletedPaths, contains('api/v1/expenses/5'));
+    expect(core.expenses, isEmpty);
+    // Back on the register, now empty.
+    expect(find.text('No expenses yet'), findsOneWidget);
+  });
+
+  testWidgets('cancelling a client delete keeps the record', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Clients')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Acme Corp'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Delete client'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(core.deletedPaths, isEmpty);
+    expect(core.clients, hasLength(1));
+    expect(find.text('Acme Corp'), findsWidgets);
+  });
 }

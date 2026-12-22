@@ -38,7 +38,10 @@ class RegisterSpec<T> {
 class RegisterScreen<T> extends StatefulWidget {
   final RegisterSpec<T> spec;
 
-  const RegisterScreen({super.key, required this.spec});
+  /// External reload signal (e.g. a detail screen deleted its record).
+  final int refreshToken;
+
+  const RegisterScreen({super.key, required this.spec, this.refreshToken = 0});
 
   @override
   State<RegisterScreen<T>> createState() => _RegisterScreenState<T>();
@@ -126,7 +129,7 @@ class _RegisterScreenState<T> extends State<RegisterScreen<T>> {
             fromJson: spec.fromJson,
             itemBuilder: spec.tileBuilder,
             emptyText: spec.emptyText,
-            refreshToken: _refresh,
+            refreshToken: _refresh + widget.refreshToken,
           ),
         ),
       ]),

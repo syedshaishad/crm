@@ -6,12 +6,20 @@ import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
 
-class ProductsScreen extends StatelessWidget {
+class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
+
+  @override
+  State<ProductsScreen> createState() => _ProductsScreenState();
+}
+
+class _ProductsScreenState extends State<ProductsScreen> {
+  int _refresh = 0;
 
   @override
   Widget build(BuildContext context) {
     return RegisterScreen<Product>(
+      refreshToken: _refresh,
       spec: RegisterSpec<Product>(
         title: 'Products',
         path: 'api/v1/products',
@@ -23,7 +31,10 @@ class ProductsScreen extends StatelessWidget {
           title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text([p.sku ?? '', p.hsnCode ?? ''].where((s) => s.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Text(money(p.rate), style: const TextStyle(fontWeight: FontWeight.w600)),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductDetailScreen(productId: p.id))),
+          onTap: () async {
+            final gone = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ProductDetailScreen(productId: p.id)));
+            if (gone == true && mounted) setState(() => _refresh++);
+          },
         ),
       ),
     );
@@ -55,6 +66,7 @@ class ProductDetailScreen extends StatelessWidget {
           ],
         ),
         EditRecordButton(label: 'Edit product', form: () => ProductFormScreen(productId: productId), reload: actions.reload),
+        DeleteRecordButton(label: 'Delete product', onDelete: actions.deleteRecord),
       ]),
     );
   }

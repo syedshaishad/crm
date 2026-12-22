@@ -6,12 +6,20 @@ import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
 
-class ProjectsScreen extends StatelessWidget {
+class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({super.key});
+
+  @override
+  State<ProjectsScreen> createState() => _ProjectsScreenState();
+}
+
+class _ProjectsScreenState extends State<ProjectsScreen> {
+  int _refresh = 0;
 
   @override
   Widget build(BuildContext context) {
     return RegisterScreen<Project>(
+      refreshToken: _refresh,
       spec: RegisterSpec<Project>(
         title: 'Projects',
         path: 'api/v1/projects',
@@ -28,7 +36,10 @@ class ProjectsScreen extends StatelessWidget {
             Text(money(p.budget), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
             StatusBadge(p.status),
           ]),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProjectDetailScreen(projectId: p.id))),
+          onTap: () async {
+            final gone = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ProjectDetailScreen(projectId: p.id)));
+            if (gone == true && mounted) setState(() => _refresh++);
+          },
         ),
       ),
     );
@@ -59,6 +70,7 @@ class ProjectDetailScreen extends StatelessWidget {
           ],
         ),
         EditRecordButton(label: 'Edit project', form: () => ProjectFormScreen(projectId: projectId), reload: actions.reload),
+        DeleteRecordButton(label: 'Delete project', onDelete: actions.deleteRecord),
       ]),
     );
   }

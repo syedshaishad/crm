@@ -10,10 +10,13 @@ import 'widgets.dart';
 class RecordActions {
   /// POST a path; reloads the record on success and shows a snackbar on error.
   final Future<bool> Function(String path, JsonMap body) post;
+
+  /// Confirms, DELETEs this record and pops back to the list on success.
+  final Future<void> Function() deleteRecord;
   final Future<void> Function() reload;
   final bool canWrite;
 
-  const RecordActions({required this.post, required this.reload, required this.canWrite});
+  const RecordActions({required this.post, required this.deleteRecord, required this.reload, required this.canWrite});
 }
 
 /// Fetches one record (`GET path/id`) and renders module-specific sections.
@@ -69,6 +72,32 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
     return true;
   }
 
+  Future<void> _deleteRecord() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this record?'),
+        content: const Text('This removes it from your CRM. On the server it is kept in Trash, where a manager can restore it.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final res = await AppScope.read(context).delete('${widget.path}/${widget.id}');
+    if (!mounted) return;
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coreErrorMessage(res.error))));
+      return;
+    }
+    Navigator.of(context).pop(true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = AppScope.of(context).user;
@@ -79,7 +108,29 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
           ? const LoadingList()
           : _error != null
               ? ErrorBanner(message: _error!, onRetry: _load)
-              : RefreshIndicator(onRefresh: _load, child: widget.builder(context, _json, RecordActions(post: _post, reload: _load, canWrite: canWrite))),
+              : RefreshIndicator(onRefresh: _load, child: widget.builder(context, _json, RecordActions(post: _post, deleteRecord: _deleteRecord, reload: _load, canWrite: canWrite))),
+    );
+  }
+}
+
+/// Red delete button for record detail screens (confirm + DELETE + pop back).
+class DeleteRecordButton extends StatelessWidget {
+  final String label;
+  final Future<void> Function() onDelete;
+
+  const DeleteRecordButton({super.key, required this.label, required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: OutlinedButton.icon(
+        onPressed: onDelete,
+        icon: const Icon(Icons.delete_outline, size: 18),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(foregroundColor: scheme.error, side: BorderSide(color: scheme.error.withValues(alpha: 0.5))),
+      ),
     );
   }
 }

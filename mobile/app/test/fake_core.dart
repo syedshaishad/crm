@@ -5,6 +5,7 @@ import 'package:crm_mobile/core/session.dart';
 class FakeCore implements CoreApi {
   CoreError? loginError;
   CoreError? serverError;
+  final List<String> deletedPaths = [];
   String? token;
   int loginCalls = 0;
   int getCalls = 0;
@@ -274,6 +275,17 @@ class FakeCore implements CoreApi {
       return CoreResult.ok({...taskJson, ...body});
     }
     return const CoreResult.ok({'ok': true});
+  }
+
+  @override
+  Future<CoreResult> delete(String path) async {
+    deletedPaths.add(path);
+    final id = int.tryParse(path.split('/').last) ?? 0;
+    if (path.startsWith('api/v1/clients/')) clients.removeWhere((row) => row['id'] == id);
+    if (path.startsWith('api/v1/leads/')) leads.removeWhere((row) => row['id'] == id);
+    if (path.startsWith('api/v1/expenses/')) expenses.removeWhere((row) => row['id'] == id);
+    if (path.startsWith('api/v1/proposals/')) proposals.removeWhere((row) => row['id'] == id);
+    return const CoreResult.ok({'message': 'Deleted.'});
   }
 
   @override

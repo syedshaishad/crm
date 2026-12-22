@@ -6,12 +6,20 @@ import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
 
-class ExpensesScreen extends StatelessWidget {
+class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
+
+  @override
+  State<ExpensesScreen> createState() => _ExpensesScreenState();
+}
+
+class _ExpensesScreenState extends State<ExpensesScreen> {
+  int _refresh = 0;
 
   @override
   Widget build(BuildContext context) {
     return RegisterScreen<Expense>(
+      refreshToken: _refresh,
       spec: RegisterSpec<Expense>(
         title: 'Expenses',
         path: 'api/v1/expenses',
@@ -28,7 +36,10 @@ class ExpensesScreen extends StatelessWidget {
             Text(money(e.amount), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
             StatusBadge(e.status),
           ]),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExpenseDetailScreen(expenseId: e.id))),
+          onTap: () async {
+            final gone = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ExpenseDetailScreen(expenseId: e.id)));
+            if (gone == true && mounted) setState(() => _refresh++);
+          },
         ),
       ),
     );
@@ -62,6 +73,7 @@ class ExpenseDetailScreen extends StatelessWidget {
           ],
         ),
         EditRecordButton(label: 'Edit expense', form: () => ExpenseFormScreen(expenseId: expenseId), reload: actions.reload),
+        DeleteRecordButton(label: 'Delete expense', onDelete: actions.deleteRecord),
       ]),
     );
   }

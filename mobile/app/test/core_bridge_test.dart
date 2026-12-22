@@ -19,6 +19,10 @@ void main() {
     expect(res.error!.kind, 'network', reason: 'reached Rust and got its error envelope');
     expect(res.error!.message, isNot(contains('unreachable')));
 
+    final del = await core.delete('api/v1/clients/1');
+    expect(del.ok, isFalse);
+    expect(del.error!.kind, 'network');
+
     await core.dispose();
   });
 }

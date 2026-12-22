@@ -88,7 +88,10 @@ class _ClientsTabState extends State<ClientsTab> {
               Text(money(c.billed), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               Text('billed', style: TextStyle(color: Theme.of(context).colorScheme.outline, fontSize: 11)),
             ]),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: c.id, fallback: c))),
+            onTap: () async {
+              final gone = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: c.id, fallback: c)));
+              if (gone == true && mounted) setState(() => _refresh++);
+            },
           ),
         ),
       ),
@@ -138,6 +141,17 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
     });
   }
 
+  Future<void> _deleteClient() async {
+    if (!await confirmDelete(context) || !mounted) return;
+    final res = await AppScope.read(context).delete('api/v1/clients/${widget.clientId}');
+    if (!mounted) return;
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coreErrorMessage(res.error))));
+      return;
+    }
+    Navigator.of(context).pop(true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = _json.isEmpty ? widget.fallback : Client.fromJson(_json);
@@ -154,6 +168,12 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
                 final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ClientFormScreen(clientId: widget.clientId)));
                 if (saved == true) await _load();
               },
+            ),
+          if (canWrite)
+            IconButton(
+              tooltip: 'Delete client',
+              icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+              onPressed: _deleteClient,
             ),
         ],
       ),

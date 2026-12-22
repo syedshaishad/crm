@@ -88,6 +88,9 @@ class RustCore implements CoreApi {
   Future<CoreResult> put(String path, JsonMap body) => _invoke('put', {'path': path, 'body': jsonEncode(body)});
 
   @override
+  Future<CoreResult> delete(String path) => _invoke('delete', {'path': path});
+
+  @override
   Future<CoreResult> setToken(String token) => _invoke('setToken', {'token': token});
 
   @override
@@ -143,6 +146,8 @@ String _isolateCall(String op, int address, Map<String, String> args) {
         return bindings.take(bindings.post(session, arg('path'), arg('body')));
       case 'put':
         return bindings.take(bindings.put(session, arg('path'), arg('body')));
+      case 'delete':
+        return bindings.take(bindings.delete(session, arg('path')));
       default:
         return '{"ok":false,"error":{"kind":"internal","message":"Unknown core operation."}}';
     }

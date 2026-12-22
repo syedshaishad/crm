@@ -17,6 +17,7 @@ class TasksTab extends StatefulWidget {
 class _TasksTabState extends State<TasksTab> {
   static const _statuses = ['all', 'todo', 'in_progress', 'review', 'done'];
   String _status = 'all';
+  int _refresh = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +43,7 @@ class _TasksTabState extends State<TasksTab> {
         child: ApiList<TaskItem>(
           path: 'api/v1/tasks',
           query: {if (_status != 'all') 'status': _status},
+          refreshToken: _refresh,
           fromJson: TaskItem.fromJson,
           emptyText: _status == 'all' ? 'No tasks yet' : 'No ${_status.replaceAll('_', ' ')} tasks',
           itemBuilder: (context, t) => ListTile(
@@ -56,7 +58,10 @@ class _TasksTabState extends State<TasksTab> {
               overflow: TextOverflow.ellipsis,
             ),
             trailing: PriorityDot(priority: t.priority),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskDetailScreen(taskId: t.id))),
+            onTap: () async {
+              final gone = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => TaskDetailScreen(taskId: t.id)));
+              if (gone == true && mounted) setState(() => _refresh++);
+            },
           ),
         ),
       ),
@@ -203,6 +208,32 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             label: const Text('Mark done'),
           ),
         ),
+      if (canWrite)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: OutlinedButton.icon(
+            onPressed: _moving ? null : _deleteTask,
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('Delete task'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+              side: BorderSide(color: Theme.of(context).colorScheme.error.withValues(alpha: 0.5)),
+            ),
+          ),
+        ),
     ]);
+  }
+
+  Future<void> _deleteTask() async {
+    if (!await confirmDelete(context) || !mounted) return;
+    setState(() => _moving = true);
+    final res = await AppScope.read(context).delete('api/v1/tasks/${widget.taskId}');
+    if (!mounted) return;
+    setState(() => _moving = false);
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coreErrorMessage(res.error))));
+      return;
+    }
+    Navigator.of(context).pop(true);
   }
 }

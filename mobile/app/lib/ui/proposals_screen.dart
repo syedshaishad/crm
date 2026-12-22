@@ -6,12 +6,20 @@ import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
 
-class ProposalsScreen extends StatelessWidget {
+class ProposalsScreen extends StatefulWidget {
   const ProposalsScreen({super.key});
+
+  @override
+  State<ProposalsScreen> createState() => _ProposalsScreenState();
+}
+
+class _ProposalsScreenState extends State<ProposalsScreen> {
+  int _refresh = 0;
 
   @override
   Widget build(BuildContext context) {
     return RegisterScreen<Proposal>(
+      refreshToken: _refresh,
       spec: RegisterSpec<Proposal>(
         title: 'Proposals',
         path: 'api/v1/proposals',
@@ -28,7 +36,10 @@ class ProposalsScreen extends StatelessWidget {
             Text(money(p.total), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
             StatusBadge(p.status),
           ]),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProposalDetailScreen(proposalId: p.id))),
+          onTap: () async {
+            final gone = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ProposalDetailScreen(proposalId: p.id)));
+            if (gone == true && mounted) setState(() => _refresh++);
+          },
         ),
       ),
     );
@@ -72,6 +83,7 @@ class ProposalDetailScreen extends StatelessWidget {
                 label: const Text('Send to client'),
               ),
             ),
+          if (actions.canWrite) DeleteRecordButton(label: 'Delete proposal', onDelete: actions.deleteRecord),
         ]);
       },
     );
