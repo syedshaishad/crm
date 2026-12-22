@@ -208,6 +208,11 @@ fn parse_response(res: Response) -> Result<Value, ApiError> {
 }
 
 fn friendly_network_error(e: &reqwest::Error) -> String {
+    let detail = e.to_string().to_lowercase();
+    if detail.contains("certificate") || detail.contains("tls") || detail.contains("handshake") {
+        // Self-signed, expired or plain-HTTP-on-443: name the real problem.
+        return "The server's HTTPS certificate could not be verified. Check the address (http:// for local servers) or the certificate on the server.".into();
+    }
     if e.is_timeout() {
         "The server took too long to answer.".into()
     } else if e.is_connect() {

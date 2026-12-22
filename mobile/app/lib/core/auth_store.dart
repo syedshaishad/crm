@@ -34,12 +34,17 @@ abstract class AuthStore {
   /// Server address remembered across sign-outs (prefilled on the login screen).
   Future<String?> lastServer();
   Future<void> rememberServer(String url);
+
+  /// Recently used servers, newest first (quick switching between installs).
+  Future<List<String>> recentServers();
+  Future<List<String>> addRecentServer(String url);
 }
 
 class SecureAuthStore implements AuthStore {
   static const _storage = FlutterSecureStorage();
   static const _key = 'crm.auth';
   static const _serverKey = 'crm.last_server';
+  static const _serversKey = 'crm.recent_servers';
 
   @override
   Future<SavedAuth?> read() async {
@@ -63,12 +68,34 @@ class SecureAuthStore implements AuthStore {
 
   @override
   Future<void> rememberServer(String url) => _storage.write(key: _serverKey, value: url);
+
+  @override
+  Future<List<String>> recentServers() async {
+    final raw = await _storage.read(key: _serversKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      return (jsonDecode(raw) as List).map((e) => '$e').toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<List<String>> addRecentServer(String url) async {
+    final list = await recentServers();
+    list.remove(url);
+    list.insert(0, url);
+    final kept = list.take(5).toList();
+    await _storage.write(key: _serversKey, value: jsonEncode(kept));
+    return kept;
+  }
 }
 
 /// In-memory store for tests and desktop previews.
 class MemoryAuthStore implements AuthStore {
   SavedAuth? saved;
   String? server;
+  List<String> servers = [];
 
   MemoryAuthStore([this.saved, this.server]);
 
@@ -86,4 +113,15 @@ class MemoryAuthStore implements AuthStore {
 
   @override
   Future<void> rememberServer(String url) async => server = url;
+
+  @override
+  Future<List<String>> recentServers() async => servers;
+
+  @override
+  Future<List<String>> addRecentServer(String url) async {
+    servers.remove(url);
+    servers.insert(0, url);
+    servers = servers.take(5).toList();
+    return servers;
+  }
 }

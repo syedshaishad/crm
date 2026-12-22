@@ -97,6 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _server,
                     keyboardType: TextInputType.url,
                     autocorrect: false,
+                    onChanged: (_) => AppScope.read(context).forgetDetected(),
                     decoration: const InputDecoration(
                       labelText: 'Server address',
                       hintText: 'https://crm.example.com',
@@ -104,6 +105,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your server address' : null,
                   ),
+                  _ServerChips(onPick: (url) {
+                    AppScope.read(context).forgetDetected();
+                    setState(() => _server.text = url);
+                  }),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _email,
@@ -171,6 +176,45 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Confirms the entered address answered the CRM handshake and offers the
+/// recently used servers for one-tap switching.
+class _ServerChips extends StatelessWidget {
+  final ValueChanged<String> onPick;
+
+  const _ServerChips({required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final detected = state.detectedServer;
+    final recent = state.recentServers.take(4).toList();
+    if (detected == null && recent.isEmpty) return const SizedBox(height: 14);
+
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 6),
+      child: Wrap(spacing: 8, runSpacing: 4, children: [
+        if (detected != null)
+          Chip(
+            avatar: const Icon(Icons.check_circle, size: 16, color: Color(0xFF15803D)),
+            label: Text('Connected to ${detected.name} v${detected.version}', style: TextStyle(color: scheme.onSurface)),
+            visualDensity: VisualDensity.compact,
+          ),
+        for (final s in recent)
+          ActionChip(
+            avatar: const Icon(Icons.dns_outlined, size: 15),
+            label: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 220),
+              child: Text(s, overflow: TextOverflow.ellipsis),
+            ),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => onPick(s),
+          ),
+      ]),
     );
   }
 }

@@ -64,6 +64,18 @@ void main() {
 
     expect(find.text('Invalid credentials.'), findsOneWidget);
     expect(find.text('Sign in to your server'), findsOneWidget);
+    // The handshake succeeded before the credentials were rejected.
+    expect(find.textContaining('Connected to CRM'), findsOneWidget);
+  });
+
+  testWidgets('an address that is not a CRM server is rejected before credentials are sent', (tester) async {
+    final core = FakeCore()..serverError = const CoreError(kind: 'network', message: 'Could not reach the server.');
+    await boot(tester, core);
+
+    await signIn(tester);
+
+    expect(find.textContaining('did not answer as a CRM server'), findsOneWidget);
+    expect(core.loginCalls, 0);
   });
 
   testWidgets('two-factor prompt appears when the server asks for a code', (tester) async {

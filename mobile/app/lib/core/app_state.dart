@@ -17,15 +17,33 @@ class AppState extends ChangeNotifier {
 
   /// Survives sign-out so the login screen can prefill it.
   String? lastServer;
+
+  /// Servers used before, newest first.
+  List<String> recentServers = const [];
+
+  /// Set once the entered address answered the CRM handshake, so the login
+  /// screen can show "Connected to ..." before asking for credentials.
+  ServerInfo? detectedServer;
+  String? _checkedUrl;
+
   bool ready = false;
 
   AppState({required this.store, required this.createCore});
 
   bool get signedIn => user != null;
 
+  /// The address changed: drop the previous handshake result.
+  void forgetDetected() {
+    if (detectedServer != null) {
+      detectedServer = null;
+      notifyListeners();
+    }
+  }
+
   /// Restore a previous login from secure storage and validate the token.
   Future<void> restore() async {
     lastServer = await store.lastServer();
+    recentServers = await store.recentServers();
     final saved = await store.read();
     if (saved != null && saved.token.isNotEmpty && saved.serverUrl.isNotEmpty) {
       try {
@@ -64,8 +82,23 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       return CoreError(kind: 'config', message: 'Could not start the CRM core: $e');
     }
+    // Check that the address really is a CRM server before sending
+    // credentials to it (once per address - 2FA retries skip it).
+    if (_checkedUrl != serverUrl) {
+      final hs = await core.get('api/v1/server');
+      if (!hs.ok) {
+        await core.dispose();
+        final detail = hs.error?.message ?? 'No answer.';
+        return CoreError(kind: 'config', message: 'That address did not answer as a CRM server. $detail');
+      }
+      final m = hs.data as JsonMap? ?? const {};
+      detectedServer = ServerInfo.fromJson({'name': m['name'], 'version': m['version']});
+      _checkedUrl = serverUrl;
+      notifyListeners();
+    }
     final res = await core.login(email: email, password: password, code: code, deviceName: 'CRM mobile');
     if (!res.ok) {
+      await core.dispose();
       return res.error ?? const CoreError(kind: 'internal', message: 'Sign in failed.');
     }
     final data = res.data as JsonMap? ?? const {};
@@ -73,6 +106,7 @@ class AppState extends ChangeNotifier {
     this.serverUrl = serverUrl;
     lastServer = serverUrl;
     await store.rememberServer(serverUrl);
+    recentServers = await store.addRecentServer(serverUrl);
     server = ServerInfo.fromJson((data['server'] as JsonMap?) ?? const {});
     user = UserProfile.fromJson((data['user'] as JsonMap?) ?? const {});
     await store.save(SavedAuth(token: '${data['token']}', serverUrl: serverUrl, user: user!, server: server!));

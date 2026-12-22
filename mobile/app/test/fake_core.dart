@@ -4,6 +4,7 @@ import 'package:crm_mobile/core/session.dart';
 /// library. Returns the same JSON envelope shapes the real core produces.
 class FakeCore implements CoreApi {
   CoreError? loginError;
+  CoreError? serverError;
   String? token;
   int loginCalls = 0;
   int getCalls = 0;
@@ -165,6 +166,10 @@ class FakeCore implements CoreApi {
   @override
   Future<CoreResult> get(String path) async {
     getCalls++;
+    if (path.startsWith('api/v1/server')) {
+      if (serverError != null) return CoreResult.fail(serverError!);
+      return const CoreResult.ok({'ok': true, 'product': 'crm', 'name': 'CRM', 'version': '1.0.0'});
+    }
     if (path.startsWith('api/v1/dashboard')) return const CoreResult.ok(dashboardJson);
     if (path.startsWith('api/v1/clients/')) {
       final id = int.tryParse(path.split('/').last) ?? 0;
