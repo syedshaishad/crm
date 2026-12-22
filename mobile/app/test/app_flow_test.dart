@@ -350,4 +350,31 @@ void main() {
     expect(core.clients, hasLength(1));
     expect(find.text('Acme Corp'), findsWidgets);
   });
+
+  testWidgets('an accepted proposal converts to an invoice and opens it', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('More')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Proposals'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('PROP-00009'));
+    await tester.pumpAndSettle();
+    expect(find.text('Convert to invoice'), findsOneWidget);
+
+    await tester.tap(find.text('Convert to invoice'));
+    await tester.pumpAndSettle();
+
+    expect(core.convertedCount, 1);
+    // Landed on the new invoice's detail screen.
+    expect(find.text('INV-00007'), findsWidgets);
+
+    // Back on the proposal: it now reads as invoiced.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('View invoice'), findsOneWidget);
+  });
 }

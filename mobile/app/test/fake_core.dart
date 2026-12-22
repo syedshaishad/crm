@@ -132,7 +132,11 @@ class FakeCore implements CoreApi {
     ],
   };
 
-  final List<Map<String, dynamic>> proposals = [Map.of(proposalJson)];
+  final List<Map<String, dynamic>> proposals = [
+    Map.of(proposalJson),
+    {...proposalJson, 'id': 9, 'number': 'PROP-00009', 'status': 'accepted', 'signed_by': 'Acme Corp', 'signed_at': '2026-12-10'},
+  ];
+  int convertedCount = 0;
   Map<String, dynamic>? lastProposalCreate;
   Map<String, dynamic>? lastProposalUpdate;
 
@@ -246,6 +250,13 @@ class FakeCore implements CoreApi {
     }
     if (path == 'api/v1/payments') {
       return CoreResult.ok({...paymentJson, 'id': 9, 'amount': body['amount'] ?? 0});
+    }
+    if (path.startsWith('api/v1/proposals/') && path.endsWith('/convert')) {
+      convertedCount++;
+      final id = int.tryParse(path.split('/')[3]) ?? 0;
+      final row = proposals.firstWhere((row) => row['id'] == id, orElse: () => proposals.first);
+      row['status'] = 'invoiced';
+      return CoreResult.ok(invoiceJson);
     }
     return const CoreResult.ok({'ok': true});
   }

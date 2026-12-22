@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
+import 'app_scope.dart';
 import 'document_form.dart';
+import 'invoices_tab.dart';
 import 'record_detail.dart';
 import 'register_screen.dart';
 import 'widgets.dart';
@@ -81,6 +83,28 @@ class ProposalDetailScreen extends StatelessWidget {
                 onPressed: () => actions.post('api/v1/proposals/${j['id']}/send', const {}),
                 icon: const Icon(Icons.send_outlined, size: 18),
                 label: const Text('Send to client'),
+              ),
+            ),
+          if (actions.canWrite && (status == 'accepted' || status == 'invoiced'))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: FilledButton.icon(
+                onPressed: () async {
+                  // The server's convert is idempotent: calling it on an
+                  // already-invoiced proposal just returns that invoice.
+                  final res = await AppScope.read(context).post('api/v1/proposals/${j['id']}/convert', const {});
+                  if (!context.mounted) return;
+                  if (!res.ok) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coreErrorMessage(res.error))));
+                    return;
+                  }
+                  final invId = (((res.data as JsonMap?) ?? const {})['id'] as num?)?.toInt();
+                  await actions.reload();
+                  if (!context.mounted || invId == null) return;
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => InvoiceDetailScreen(invoiceId: invId)));
+                },
+                icon: Icon(status == 'accepted' ? Icons.receipt_long_outlined : Icons.open_in_new, size: 18),
+                label: Text(status == 'accepted' ? 'Convert to invoice' : 'View invoice'),
               ),
             ),
           if (actions.canWrite) DeleteRecordButton(label: 'Delete proposal', onDelete: actions.deleteRecord),
