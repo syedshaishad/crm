@@ -377,4 +377,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('View invoice'), findsOneWidget);
   });
+
+  testWidgets('sending a draft proposal shows the signing link', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('More')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Proposals'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PROP-00006'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Send to client'));
+    await tester.pumpAndSettle();
+
+    expect(core.proposals.first['status'], 'sent');
+    expect(find.text('Signing link ready'), findsOneWidget);
+    expect(find.textContaining('/proposals/sign/tok-send-123'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Copy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Signing link ready'), findsNothing);
+    expect(find.text('Link copied.'), findsOneWidget);
+  });
+
+  testWidgets('a sent proposal can re-copy its signing link', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('More')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Proposals'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PROP-00009'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Copy signing link'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Signing link ready'), findsOneWidget);
+    expect(find.textContaining('/proposals/sign/tok-send-123'), findsOneWidget);
+  });
 }

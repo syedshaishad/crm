@@ -41,6 +41,7 @@ Route::middleware(['installed', 'auth:sanctum', 'api.active', 'license', 'module
     Route::apiResource('payments', PaymentApi::class)->only(['index', 'show'])->middleware('perm:billing');
     Route::apiResource('expenses', ExpenseApi::class)->only(['index', 'show'])->middleware('perm:billing');
     Route::apiResource('proposals', ProposalApi::class)->only(['index', 'show'])->middleware('perm:sales');
+    Route::get('proposals/{proposal}/sign-link', [ProposalApi::class, 'signLink'])->name('proposals.sign-link')->middleware('perm:sales');
     Route::apiResource('products', ProductApi::class)->only(['index', 'show'])->middleware('perm:sales');
 
     // Mutating surface: requires a token with the `write` ability.

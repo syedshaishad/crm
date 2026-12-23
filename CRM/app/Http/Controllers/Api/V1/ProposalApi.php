@@ -161,6 +161,30 @@ class ProposalApi extends BaseApi
         return (new InvoiceResource($inv->fresh()->load(['client', 'items'])))->response()->setStatusCode(201);
     }
 
+    /**
+     * The client signing link for a sent proposal. Send() hands the token out
+     * once; native clients need to re-share it later (e.g. nudge the client
+     * on WhatsApp), so staff who can view the proposal can fetch it again.
+     * Drafts have nothing to sign yet — send first.
+     */
+    public function signLink(Request $r, Proposal $proposal)
+    {
+        if (! $this->canView($proposal, $r->user())) {
+            return response()->json(['message' => 'This proposal is not assigned to you.'], 403);
+        }
+        if ($proposal->status === 'draft') {
+            return response()->json(['message' => 'Send the proposal first — its signing link is created on send.'], 409);
+        }
+        if (! $proposal->sign_token) {
+            $proposal->update(['sign_token' => Str::random(32)]);
+        }
+
+        return response()->json([
+            'sign_token' => $proposal->sign_token,
+            'url' => url('/proposals/sign/'.$proposal->sign_token),
+        ]);
+    }
+
     private function canView(Proposal $proposal, $user): bool
     {
         return $proposal->isVisibleTo($user);

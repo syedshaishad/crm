@@ -200,6 +200,9 @@ class FakeCore implements CoreApi {
       return CoreResult.ok(expenses.firstWhere((row) => row['id'] == id, orElse: () => expenses.first));
     }
     if (path.startsWith('api/v1/expenses')) return CoreResult.ok(_page(expenses));
+    if (path.contains('/sign-link')) {
+      return const CoreResult.ok({'sign_token': 'tok-send-123', 'url': 'https://crm.example.com/proposals/sign/tok-send-123'});
+    }
     if (path.startsWith('api/v1/proposals/')) {
       final id = int.tryParse(path.split('/').last) ?? 0;
       return CoreResult.ok(proposals.firstWhere((row) => row['id'] == id, orElse: () => proposals.first));
@@ -250,6 +253,12 @@ class FakeCore implements CoreApi {
     }
     if (path == 'api/v1/payments') {
       return CoreResult.ok({...paymentJson, 'id': 9, 'amount': body['amount'] ?? 0});
+    }
+    if (path.startsWith('api/v1/proposals/') && path.endsWith('/send')) {
+      final id = int.tryParse(path.split('/')[3]) ?? 0;
+      final row = proposals.firstWhere((row) => row['id'] == id, orElse: () => proposals.first);
+      row['status'] = 'sent';
+      return CoreResult.ok({'data': row, 'sign_token': 'tok-send-123'});
     }
     if (path.startsWith('api/v1/proposals/') && path.endsWith('/convert')) {
       convertedCount++;
