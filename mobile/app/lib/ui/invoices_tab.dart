@@ -96,7 +96,9 @@ class _InvoiceCard extends StatelessWidget {
 
 /// Invoice register with status filter chips.
 class InvoicesTab extends StatefulWidget {
-  const InvoicesTab({super.key});
+  final int refreshToken;
+
+  const InvoicesTab({super.key, this.refreshToken = 0});
 
   @override
   State<InvoicesTab> createState() => _InvoicesTabState();
@@ -146,7 +148,7 @@ class _InvoicesTabState extends State<InvoicesTab> {
         child: ApiList<Invoice>(
           path: 'api/v1/invoices',
           query: {if (_status != 'all') 'status': _status},
-          refreshToken: _refresh,
+          refreshToken: _refresh + widget.refreshToken,
           fromJson: Invoice.fromJson,
           emptyText: _status == 'all' ? 'No invoices yet' : 'No $_status invoices',
           itemBuilder: (context, inv) => _InvoiceCard(
@@ -488,6 +490,56 @@ class _PaymentFormState extends State<PaymentForm> {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// Pick an open invoice to record a payment against (universal-create entry
+/// point, mirroring the web "Record payment" flow).
+class InvoicePickerScreen extends StatelessWidget {
+  const InvoicePickerScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Record payment')),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text('Choose an invoice to record a payment against.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ),
+        ),
+        Expanded(
+          child: ApiList<Invoice>(
+            path: 'api/v1/invoices',
+            query: const {'per_page': '30'},
+            fromJson: Invoice.fromJson,
+            emptyText: 'No invoices yet',
+            itemBuilder: (context, inv) => ListTile(
+              leading: const TileIcon(icon: Icons.receipt_long_outlined),
+              title: Text(inv.number, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(inv.client ?? ''),
+              trailing: Text(
+                inv.balance > 0 ? '${money(inv.balance)} due' : 'Settled',
+                style: TextStyle(color: inv.balance > 0 ? _invoiceRed : _invoiceGreen, fontWeight: FontWeight.w700),
+              ),
+              onTap: inv.balance <= 0
+                  ? () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This invoice is already settled.')))
+                  : () async {
+                      final saved = await showModalBottomSheet<bool>(
+                        context: context,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        builder: (_) => PaymentForm(invoice: inv),
+                      );
+                      if (saved == true && context.mounted) Navigator.of(context).pop(true);
+                    },
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

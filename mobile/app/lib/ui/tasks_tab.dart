@@ -8,7 +8,9 @@ import 'widgets.dart';
 
 /// Task list with status chips; the detail screen can move the task forward.
 class TasksTab extends StatefulWidget {
-  const TasksTab({super.key});
+  final int refreshToken;
+
+  const TasksTab({super.key, this.refreshToken = 0});
 
   @override
   State<TasksTab> createState() => _TasksTabState();
@@ -43,7 +45,7 @@ class _TasksTabState extends State<TasksTab> {
         child: ApiList<TaskItem>(
           path: 'api/v1/tasks',
           query: {if (_status != 'all') 'status': _status},
-          refreshToken: _refresh,
+          refreshToken: _refresh + widget.refreshToken,
           fromJson: TaskItem.fromJson,
           emptyText: _status == 'all' ? 'No tasks yet' : 'No ${_status.replaceAll('_', ' ')} tasks',
           itemBuilder: (context, t) => ListTile(

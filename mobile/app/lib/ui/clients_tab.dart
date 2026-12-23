@@ -10,7 +10,9 @@ import 'widgets.dart';
 
 /// Client register with server-side search.
 class ClientsTab extends StatefulWidget {
-  const ClientsTab({super.key});
+  final int refreshToken;
+
+  const ClientsTab({super.key, this.refreshToken = 0});
 
   @override
   State<ClientsTab> createState() => _ClientsTabState();
@@ -74,7 +76,7 @@ class _ClientsTabState extends State<ClientsTab> {
         child: ApiList<Client>(
           path: 'api/v1/clients',
           query: {if (_q.isNotEmpty) 'q': _q},
-          refreshToken: _refresh,
+          refreshToken: _refresh + widget.refreshToken,
           fromJson: Client.fromJson,
           emptyText: _q.isEmpty ? 'No clients yet' : 'No clients match “$_q”',
           itemBuilder: (context, c) => ListTile(

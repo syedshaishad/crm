@@ -432,6 +432,45 @@ void main() {
     expect(find.textContaining('/invoices/view/inv-tok-1'), findsOneWidget);
   });
 
+  testWidgets('the universal New menu creates a client and lands on Clients', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+    expect(find.text('New proposal'), findsOneWidget);
+    expect(find.text('Record payment'), findsOneWidget);
+
+    await tester.tap(find.text('New client'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).first, 'UniversalCo');
+    await tester.tap(find.text('Create client'));
+    await tester.pumpAndSettle();
+
+    expect(core.clients.any((c) => c['name'] == 'UniversalCo'), isTrue);
+    expect(find.text('UniversalCo'), findsWidgets);
+  });
+
+  testWidgets('Record payment from the New menu opens the invoice picker', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Record payment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Record payment'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose an invoice to record a payment against.'), findsOneWidget);
+    await tester.tap(find.text('INV-00007'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Record payment · INV-00007'), findsOneWidget);
+  });
+
   testWidgets('sending a draft proposal shows the signing link', (tester) async {
     final core = FakeCore();
     await boot(tester, core);
