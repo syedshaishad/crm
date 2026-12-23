@@ -82,7 +82,9 @@ class SecureAuthStore implements AuthStore {
 
   @override
   Future<List<String>> addRecentServer(String url) async {
-    final list = await recentServers();
+    // recentServers() returns a const [] when empty: copy before mutating,
+    // or a first-ever sign-in throws after the server already accepted it.
+    final list = List<String>.from(await recentServers());
     list.remove(url);
     list.insert(0, url);
     final kept = list.take(5).toList();

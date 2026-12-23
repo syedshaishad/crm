@@ -53,12 +53,18 @@ class _LoginScreenState extends State<LoginScreen> {
       _busy = true;
       _error = null;
     });
-    final err = await AppScope.read(context).signIn(
-      serverUrl: _server.text.trim(),
-      email: _email.text.trim(),
-      password: _password.text,
-      code: _code.text.trim(),
-    );
+    CoreError? err;
+    try {
+      err = await AppScope.read(context).signIn(
+        serverUrl: _server.text.trim(),
+        email: _email.text.trim(),
+        password: _password.text,
+        code: _code.text.trim(),
+      );
+    } catch (e) {
+      // Never leave the button spinning on an unexpected failure.
+      err = CoreError(kind: 'internal', message: 'Sign in failed: $e');
+    }
     if (!mounted) return;
     setState(() {
       _busy = false;
