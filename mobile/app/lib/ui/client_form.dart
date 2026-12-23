@@ -59,7 +59,7 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
         _error = coreErrorMessage(res.error);
         return;
       }
-      final j = (res.data as JsonMap?) ?? const {};
+      final j = unwrapSingle(res.data);
       _name.text = '${j['name'] ?? ''}';
       _company.text = '${j['company'] ?? ''}';
       _email.text = '${j['email'] ?? ''}';

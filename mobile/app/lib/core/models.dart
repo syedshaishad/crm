@@ -6,6 +6,18 @@ import 'core_api.dart';
 // The models' factories speak JsonMap, so callers get the typedef with them.
 export 'core_api.dart' show JsonMap;
 
+/// Laravel wraps single-resource responses as `{"data": {...}}` (lists add
+/// `meta` next to it). Detail/form loaders use this to get the record itself;
+/// already-unwrapped payloads pass through unchanged.
+JsonMap unwrapSingle(dynamic data) {
+  if (data is Map<String, dynamic>) {
+    final inner = data['data'];
+    if (inner is Map<String, dynamic>) return inner;
+    return data;
+  }
+  return const <String, dynamic>{};
+}
+
 class ServerInfo {
   final String name;
   final String version;

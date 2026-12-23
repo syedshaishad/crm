@@ -56,7 +56,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         _error = coreErrorMessage(res.error);
         return;
       }
-      _json = (res.data as JsonMap?) ?? const {};
+      _json = unwrapSingle(res.data);
     });
   }
 

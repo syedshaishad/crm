@@ -179,25 +179,26 @@ class FakeCore implements CoreApi {
     if (path.startsWith('api/v1/clients/')) {
       final id = int.tryParse(path.split('/').last) ?? 0;
       final c = clients.firstWhere((row) => row['id'] == id, orElse: () => clients.first);
-      return CoreResult.ok({...c, 'invoices': [invoiceJson]});
+      // Laravel wraps single resources in {"data": {...}} — mimic that here.
+      return CoreResult.ok({'data': {...c, 'invoices': [invoiceJson]}});
     }
     if (path.startsWith('api/v1/clients')) return CoreResult.ok(_page(clients));
-    if (path.startsWith('api/v1/invoices/')) return CoreResult.ok(invoiceJson);
+    if (path.startsWith('api/v1/invoices/')) return CoreResult.ok({'data': invoiceJson});
     if (path.startsWith('api/v1/invoices')) return CoreResult.ok(_page([invoiceJson]));
-    if (path.startsWith('api/v1/tasks/')) return const CoreResult.ok(taskJson);
+    if (path.startsWith('api/v1/tasks/')) return const CoreResult.ok({'data': taskJson});
     if (path.startsWith('api/v1/tasks')) return CoreResult.ok(_page([taskJson]));
     if (path.startsWith('api/v1/leads/')) {
       final id = int.tryParse(path.split('/').last) ?? 0;
-      return CoreResult.ok(leads.firstWhere((row) => row['id'] == id, orElse: () => leads.first));
+      return CoreResult.ok({'data': leads.firstWhere((row) => row['id'] == id, orElse: () => leads.first)});
     }
     if (path.startsWith('api/v1/leads')) return CoreResult.ok(_page(leads));
-    if (path.startsWith('api/v1/projects/')) return const CoreResult.ok(projectJson);
+    if (path.startsWith('api/v1/projects/')) return const CoreResult.ok({'data': projectJson});
     if (path.startsWith('api/v1/projects')) return CoreResult.ok(_page([projectJson]));
-    if (path.startsWith('api/v1/payments/')) return const CoreResult.ok(paymentJson);
+    if (path.startsWith('api/v1/payments/')) return const CoreResult.ok({'data': paymentJson});
     if (path.startsWith('api/v1/payments')) return CoreResult.ok(_page([paymentJson]));
     if (path.startsWith('api/v1/expenses/')) {
       final id = int.tryParse(path.split('/').last) ?? 0;
-      return CoreResult.ok(expenses.firstWhere((row) => row['id'] == id, orElse: () => expenses.first));
+      return CoreResult.ok({'data': expenses.firstWhere((row) => row['id'] == id, orElse: () => expenses.first)});
     }
     if (path.startsWith('api/v1/expenses')) return CoreResult.ok(_page(expenses));
     if (path.contains('/sign-link')) {
@@ -205,10 +206,10 @@ class FakeCore implements CoreApi {
     }
     if (path.startsWith('api/v1/proposals/')) {
       final id = int.tryParse(path.split('/').last) ?? 0;
-      return CoreResult.ok(proposals.firstWhere((row) => row['id'] == id, orElse: () => proposals.first));
+      return CoreResult.ok({'data': proposals.firstWhere((row) => row['id'] == id, orElse: () => proposals.first)});
     }
     if (path.startsWith('api/v1/proposals')) return CoreResult.ok(_page(proposals));
-    if (path.startsWith('api/v1/products/')) return const CoreResult.ok(productJson);
+    if (path.startsWith('api/v1/products/')) return const CoreResult.ok({'data': productJson});
     if (path.startsWith('api/v1/products')) return CoreResult.ok(_page([productJson]));
     return const CoreResult.ok({'data': [], 'meta': {'total': 0, 'current_page': 1, 'last_page': 1}});
   }
@@ -216,7 +217,7 @@ class FakeCore implements CoreApi {
   @override
   Future<CoreResult> post(String path, JsonMap body) async {
     if (path.startsWith('api/v1/tasks/')) {
-      return CoreResult.ok({...taskJson, 'status': body['status'] ?? 'todo'});
+      return CoreResult.ok({'data': {...taskJson, 'status': body['status'] ?? 'todo'}});
     }
     if (path.startsWith('api/v1/leads/') && path.endsWith('/move')) {
       leads.first['stage'] = '${body['stage'] ?? leads.first['stage']}';
@@ -239,7 +240,7 @@ class FakeCore implements CoreApi {
     }
     if (path.startsWith('api/v1/invoices/') && path.endsWith('/sent')) {
       invoiceStatus = 'sent';
-      return CoreResult.ok(invoiceJson);
+      return CoreResult.ok({'data': invoiceJson});
     }
     if (path == 'api/v1/invoices') {
       lastInvoiceCreate = body;
@@ -265,7 +266,7 @@ class FakeCore implements CoreApi {
       final id = int.tryParse(path.split('/')[3]) ?? 0;
       final row = proposals.firstWhere((row) => row['id'] == id, orElse: () => proposals.first);
       row['status'] = 'invoiced';
-      return CoreResult.ok(invoiceJson);
+      return CoreResult.ok({'data': invoiceJson});
     }
     return const CoreResult.ok({'ok': true});
   }

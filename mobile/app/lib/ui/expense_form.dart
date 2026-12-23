@@ -72,7 +72,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
           _error = coreErrorMessage(expenseRes.error);
           return;
         }
-        final j = (expenseRes.data as JsonMap?) ?? const {};
+        final j = unwrapSingle(expenseRes.data);
         _title.text = '${j['title'] ?? ''}';
         _category.text = '${j['category'] ?? 'general'}';
         _amount.text = j['amount'] == null ? '' : '${j['amount']}';

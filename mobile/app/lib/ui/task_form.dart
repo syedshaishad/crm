@@ -70,7 +70,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
           _error = coreErrorMessage(taskRes.error);
           return;
         }
-        final j = (taskRes.data as JsonMap?) ?? const {};
+        final j = unwrapSingle(taskRes.data);
         _title.text = '${j['title'] ?? ''}';
         _description.text = '${j['description'] ?? ''}';
         _dueDate.text = '${j['due_date'] ?? ''}';

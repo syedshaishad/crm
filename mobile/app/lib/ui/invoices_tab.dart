@@ -113,7 +113,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
         _error = coreErrorMessage(res.error);
         return;
       }
-      _invoice = Invoice.fromJson((res.data as JsonMap?) ?? const {});
+      _invoice = Invoice.fromJson(unwrapSingle(res.data));
     });
   }
 

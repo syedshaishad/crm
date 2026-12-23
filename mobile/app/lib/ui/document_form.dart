@@ -122,7 +122,7 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
           _error = coreErrorMessage(docRes.error);
           return;
         }
-        final j = (docRes.data as JsonMap?) ?? const {};
+        final j = unwrapSingle(docRes.data);
         _clientId = (j['client_id'] as num?)?.toInt();
         _projectId = (j['project_id'] as num?)?.toInt();
         _issueDate.text = '${j['issue_date'] ?? _issueDate.text}';

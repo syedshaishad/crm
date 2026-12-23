@@ -69,7 +69,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
           _error = coreErrorMessage(projectRes.error);
           return;
         }
-        final j = (projectRes.data as JsonMap?) ?? const {};
+        final j = unwrapSingle(projectRes.data);
         _name.text = '${j['name'] ?? ''}';
         _description.text = '${j['description'] ?? ''}';
         _budget.text = j['budget'] == null ? '' : '${j['budget']}';

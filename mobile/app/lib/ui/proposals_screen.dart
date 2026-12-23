@@ -201,7 +201,7 @@ class ProposalDetailScreen extends StatelessWidget {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coreErrorMessage(res.error))));
                     return;
                   }
-                  final invId = (((res.data as JsonMap?) ?? const {})['id'] as num?)?.toInt();
+                  final invId = (unwrapSingle(res.data)['id'] as num?)?.toInt();
                   await actions.reload();
                   if (!context.mounted || invId == null) return;
                   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => InvoiceDetailScreen(invoiceId: invId)));

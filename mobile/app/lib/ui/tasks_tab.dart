@@ -121,7 +121,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         _error = coreErrorMessage(res.error);
         return;
       }
-      _task = TaskItem.fromJson((res.data as JsonMap?) ?? const {});
+      _task = TaskItem.fromJson(unwrapSingle(res.data));
     });
   }
 
@@ -134,7 +134,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coreErrorMessage(res.error))));
       return;
     }
-    setState(() => _task = TaskItem.fromJson((res.data as JsonMap?) ?? const {}));
+    setState(() => _task = TaskItem.fromJson(unwrapSingle(res.data)));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Moved to ${status.replaceAll('_', ' ')}')));
   }
 

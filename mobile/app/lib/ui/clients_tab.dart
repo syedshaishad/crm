@@ -135,7 +135,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
         _error = coreErrorMessage(res.error);
         return;
       }
-      _json = (res.data as JsonMap?) ?? const {};
+      _json = unwrapSingle(res.data);
       final inv = (_json['invoices'] as List? ?? const []);
       _invoices = inv.map((e) => Invoice.fromJson(e as JsonMap)).toList();
     });

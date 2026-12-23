@@ -60,7 +60,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         _error = coreErrorMessage(res.error);
         return;
       }
-      final j = (res.data as JsonMap?) ?? const {};
+      final j = unwrapSingle(res.data);
       _name.text = '${j['name'] ?? ''}';
       _sku.text = '${j['sku'] ?? ''}';
       _description.text = '${j['description'] ?? ''}';
