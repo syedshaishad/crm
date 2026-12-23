@@ -31,7 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final tabs = [
-      const DashboardTab(),
+      DashboardTab(onOpenTab: (i) => setState(() => _tab = i)),
       ClientsTab(refreshToken: _epoch),
       InvoicesTab(refreshToken: _epoch),
       TasksTab(refreshToken: _epoch),

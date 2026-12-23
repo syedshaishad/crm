@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/models.dart';
 import 'app_scope.dart';
+import 'invoices_tab.dart';
+import 'tasks_tab.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -11,7 +13,10 @@ const _red = Color(0xFFB91C1C);
 /// Overview fed by `api/v1/dashboard`: money position, 6-month trend, recent
 /// invoices and tasks due soon - already scoped to the signed-in user.
 class DashboardTab extends StatefulWidget {
-  const DashboardTab({super.key});
+  /// Switch to another bottom-nav tab (count chips use this).
+  final void Function(int tab)? onOpenTab;
+
+  const DashboardTab({super.key, this.onOpenTab});
 
   @override
   State<DashboardTab> createState() => _DashboardTabState();
@@ -74,11 +79,11 @@ class _DashboardTabState extends State<DashboardTab> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Row(children: [
-              Expanded(child: _CountChip(label: 'Clients', value: snap.count('clients'))),
+              Expanded(child: _CountChip(label: 'Clients', value: snap.count('clients'), onTap: () => widget.onOpenTab?.call(1))),
               const SizedBox(width: 8),
-              Expanded(child: _CountChip(label: 'Open tasks', value: snap.count('open_tasks'))),
+              Expanded(child: _CountChip(label: 'Open tasks', value: snap.count('open_tasks'), onTap: () => widget.onOpenTab?.call(3))),
               const SizedBox(width: 8),
-              Expanded(child: _CountChip(label: 'Unpaid invoices', value: snap.count('unpaid_invoices'))),
+              Expanded(child: _CountChip(label: 'Unpaid invoices', value: snap.count('unpaid_invoices'), onTap: () => widget.onOpenTab?.call(2))),
             ]),
           ),
           _TrendCard(trend: snap.trend),
@@ -96,6 +101,9 @@ class _DashboardTabState extends State<DashboardTab> {
                       Text(money((inv['total'] as num?) ?? 0), style: const TextStyle(fontWeight: FontWeight.w600)),
                       StatusBadge('${inv['status'] ?? ''}'),
                     ]),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => InvoiceDetailScreen(invoiceId: (inv['id'] as num?)?.toInt() ?? 0)),
+                    ),
                   ),
               ]),
             ),
@@ -110,6 +118,9 @@ class _DashboardTabState extends State<DashboardTab> {
                     leading: const Icon(Icons.task_alt_outlined, size: 20),
                     title: Text('${t['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text('${t['status'] ?? ''} · ${shortDate(t['due_date'] as String?)}'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => TaskDetailScreen(taskId: (t['id'] as num?)?.toInt() ?? 0)),
+                    ),
                   ),
               ]),
             ),
@@ -204,23 +215,31 @@ class _HeroChip extends StatelessWidget {
 class _CountChip extends StatelessWidget {
   final String label;
   final int value;
+  final VoidCallback? onTap;
 
-  const _CountChip({required this.label, required this.value});
+  const _CountChip({required this.label, required this.value, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.55)),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55)),
       ),
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text('$value', style: const TextStyle(fontWeight: FontWeight.w800)),
-        const SizedBox(width: 6),
-        Flexible(child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)),
-      ]),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('$value', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(width: 6),
+            Flexible(child: Text(label, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ]),
+        ),
+      ),
     );
   }
 }

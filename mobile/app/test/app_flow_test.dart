@@ -471,6 +471,39 @@ void main() {
     expect(find.textContaining('Record payment · INV-00007'), findsOneWidget);
   });
 
+  testWidgets('dashboard recent invoices and due tasks open their details', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.scrollUntilVisible(find.text('RECENT INVOICES'), 200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('INV-00007'));
+    await tester.pumpAndSettle();
+    expect(find.text('BALANCE DUE'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Prepare December report'), 200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Prepare December report'));
+    await tester.pumpAndSettle();
+    expect(find.text('Move to in progress'), findsOneWidget);
+  });
+
+  testWidgets('dashboard count chips jump to their tab', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tasks'), findsWidgets);
+    expect(find.text('Prepare December report'), findsOneWidget);
+  });
+
   testWidgets('sending a draft proposal shows the signing link', (tester) async {
     final core = FakeCore();
     await boot(tester, core);
