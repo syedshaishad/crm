@@ -52,6 +52,9 @@ class FakeCore implements CoreApi {
     'number': 'INV-00007',
     'client': 'Acme Corp',
     'client_id': 1,
+    'subtotal': 50000.0,
+    'discount': 0.0,
+    'gst_amount': 9000.0,
     'total': 59000.0,
     'paid_amount': 20000.0,
     'balance': 39000.0,
@@ -183,6 +186,9 @@ class FakeCore implements CoreApi {
       return CoreResult.ok({'data': {...c, 'invoices': [invoiceJson]}});
     }
     if (path.startsWith('api/v1/clients')) return CoreResult.ok(_page(clients));
+    if (path.contains('/public-link')) {
+      return const CoreResult.ok({'url': 'https://crm.example.com/invoices/view/inv-tok-1'});
+    }
     if (path.startsWith('api/v1/invoices/')) return CoreResult.ok({'data': invoiceJson});
     if (path.startsWith('api/v1/invoices')) return CoreResult.ok(_page([invoiceJson]));
     if (path.startsWith('api/v1/tasks/')) return const CoreResult.ok({'data': taskJson});

@@ -273,19 +273,28 @@ class _DocumentFormScreenState extends State<DocumentFormScreen> {
 
   Widget _itemCard(int i) {
     final row = _items[i];
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+      ),
       child: Column(children: [
         Row(children: [
-          const Text('Item', style: TextStyle(fontWeight: FontWeight.w600)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+            child: Text('ITEM ${i + 1}', style: TextStyle(color: scheme.primary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+          ),
           const Spacer(),
-          Text(money(row.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(money(row.amount), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           IconButton(
             tooltip: 'Remove item',
             onPressed: _items.length == 1 ? null : () => _removeItem(i),
-            icon: const Icon(Icons.delete_outline, size: 20),
+            icon: Icon(Icons.delete_outline, size: 20, color: scheme.error),
           ),
         ]),
         TextFormField(

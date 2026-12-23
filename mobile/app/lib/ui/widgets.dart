@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/session.dart';
 import 'theme.dart';
@@ -285,6 +287,54 @@ class SurfaceCard extends StatelessWidget {
 String coreErrorMessage(CoreError? e) {
   if (e == null) return 'Something went wrong.';
   return e.message;
+}
+
+/// Dialog for a client-facing link (proposal signing, public invoice):
+/// selectable URL plus Copy (clipboard) and Share (sheet) actions.
+Future<void> showCopyLinkDialog(BuildContext context, {required String title, required String message, required String link}) async {
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(title),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(message, style: TextStyle(color: Theme.of(dialogContext).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 12),
+        Container(
+          width: double.maxFinite,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+          child: SelectableText(link, style: const TextStyle(fontSize: 13)),
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Close')),
+        OutlinedButton(
+          onPressed: () {
+            Navigator.of(dialogContext).pop();
+            // Fire-and-forget: some hosts (tests, restricted desktops) never
+            // answer the clipboard channel; the link stays selectable above.
+            Clipboard.setData(ClipboardData(text: link)).catchError((Object _) {});
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link copied.')));
+          },
+          child: const Text('Copy'),
+        ),
+        FilledButton(
+          onPressed: () async {
+            try {
+              await Share.share(link, subject: title);
+            } catch (_) {
+              try {
+                await Clipboard.setData(ClipboardData(text: link));
+              } catch (_) {}
+            }
+            if (!dialogContext.mounted) return;
+            Navigator.of(dialogContext).pop();
+          },
+          child: const Text('Share'),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Shared confirm dialog for destructive record deletes.

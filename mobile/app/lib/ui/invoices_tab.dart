@@ -4,7 +4,95 @@ import '../core/models.dart';
 import 'api_list.dart';
 import 'app_scope.dart';
 import 'document_form.dart';
+import 'theme.dart';
 import 'widgets.dart';
+
+const _invoiceRed = Color(0xFFB91C1C);
+const _invoiceGreen = Color(0xFF15803D);
+
+bool _isOverdue(Invoice inv) {
+  if (inv.balance <= 0) return false;
+  if (inv.status == 'overdue') return true;
+  final due = inv.dueDate == null ? null : DateTime.tryParse(inv.dueDate!);
+  if (due == null) return false;
+  final now = DateTime.now();
+  return due.isBefore(DateTime(now.year, now.month, now.day));
+}
+
+/// One invoice as a proper card: number + status up top, client, then a
+/// footer with due date and what's still owed.
+class _InvoiceCard extends StatelessWidget {
+  final Invoice invoice;
+  final VoidCallback onTap;
+
+  const _InvoiceCard({required this.invoice, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final overdue = _isOverdue(invoice);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                TileIcon(icon: Icons.receipt_long_outlined, color: overdue ? _invoiceRed : null),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(invoice.number, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5))),
+                      StatusBadge(invoice.status),
+                    ]),
+                    const SizedBox(height: 2),
+                    Text(invoice.client ?? 'Client #${invoice.clientId ?? invoice.id}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13)),
+                  ]),
+                ),
+                const SizedBox(width: 10),
+                Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(money(invoice.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  if (invoice.balance > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text('${money(invoice.balance)} due', style: const TextStyle(color: _invoiceRed, fontSize: 12, fontWeight: FontWeight.w700)),
+                    )
+                  else if (invoice.total > 0)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 3),
+                      child: Text('Settled', style: TextStyle(color: _invoiceGreen, fontSize: 12, fontWeight: FontWeight.w600)),
+                    ),
+                ]),
+              ]),
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
+              Row(children: [
+                Icon(Icons.calendar_today_outlined, size: 14, color: overdue ? _invoiceRed : scheme.onSurfaceVariant),
+                const SizedBox(width: 5),
+                Text(
+                  (invoice.dueDate ?? '').isEmpty ? 'No due date' : 'Due ${shortDate(invoice.dueDate)}',
+                  style: TextStyle(color: overdue ? _invoiceRed : scheme.onSurfaceVariant, fontSize: 12.5, fontWeight: overdue ? FontWeight.w700 : FontWeight.w500),
+                ),
+                const Spacer(),
+                if ((invoice.issueDate ?? '').isNotEmpty) Text('Issued ${shortDate(invoice.issueDate)}', style: TextStyle(color: scheme.outline, fontSize: 12)),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Invoice register with status filter chips.
 class InvoicesTab extends StatefulWidget {
@@ -61,18 +149,11 @@ class _InvoicesTabState extends State<InvoicesTab> {
           refreshToken: _refresh,
           fromJson: Invoice.fromJson,
           emptyText: _status == 'all' ? 'No invoices yet' : 'No $_status invoices',
-          itemBuilder: (context, inv) => ListTile(
-            leading: const TileIcon(icon: Icons.receipt_long_outlined),
-            title: Row(children: [
-              Expanded(child: Text(inv.number, style: const TextStyle(fontWeight: FontWeight.w600))),
-              StatusBadge(inv.status),
-            ]),
-            subtitle: Text(inv.client ?? 'Client #${inv.id}', maxLines: 1, overflow: TextOverflow.ellipsis),
-            trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(money(inv.total), style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (inv.balance > 0) Text('${money(inv.balance)} due', style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 11.5)),
-            ]),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => InvoiceDetailScreen(invoiceId: inv.id))),
+          itemBuilder: (context, inv) => _InvoiceCard(
+            invoice: inv,
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => InvoiceDetailScreen(invoiceId: inv.id)));
+            },
           ),
         ),
       ),
@@ -160,50 +241,95 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
 
   Widget _detail(Invoice inv) {
     final canWrite = AppScope.of(context).user?.canFull('billing') ?? false;
+    final scheme = Theme.of(context).colorScheme;
+    final paidFraction = inv.total > 0 ? (inv.paid / inv.total).clamp(0.0, 1.0) : 0.0;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-        SurfaceCard(
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.circular(20)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Text(inv.number, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+              Expanded(child: Text(inv.number, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.3))),
               StatusBadge(inv.status),
             ]),
-            const SizedBox(height: 8),
-            DetailRow(label: 'Client', value: inv.client ?? 'Client #${inv.id}'),
-            DetailRow(label: 'Issued', value: shortDate(inv.issueDate)),
-            DetailRow(label: 'Due', value: shortDate(inv.dueDate)),
+            const SizedBox(height: 3),
+            Text(inv.client ?? 'Client #${inv.clientId ?? inv.id}', style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 13.5)),
+            const SizedBox(height: 18),
+            Text(inv.balance > 0 ? 'BALANCE DUE' : 'TOTAL', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+            const SizedBox(height: 2),
+            FittedBox(child: Text(money(inv.balance > 0 ? inv.balance : inv.total), style: const TextStyle(color: Colors.white, fontSize: 31, fontWeight: FontWeight.w800, letterSpacing: -0.6))),
+            if (inv.total > 0) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: paidFraction,
+                  minHeight: 6,
+                  backgroundColor: Colors.white.withValues(alpha: 0.25),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text('${money(inv.paid)} of ${money(inv.total)} paid', style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 12)),
+            ],
+            const SizedBox(height: 14),
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              _HeroMeta(icon: Icons.schedule, text: 'Issued ${shortDate(inv.issueDate)}'),
+              _HeroMeta(icon: Icons.calendar_today_outlined, text: (inv.dueDate ?? '').isEmpty ? 'No due date' : 'Due ${shortDate(inv.dueDate)}'),
+            ]),
           ]),
         ),
         SurfaceCard(
           padding: EdgeInsets.zero,
           child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Row(children: [
+                Text('ITEMS', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.9, color: scheme.onSurfaceVariant)),
+                const Spacer(),
+                Text('${inv.items.length}', style: TextStyle(color: scheme.outline, fontSize: 12.5)),
+              ]),
+            ),
             for (final it in inv.items)
               ListTile(
                 dense: true,
-                title: Text(it.description, style: const TextStyle(fontWeight: FontWeight.w500)),
+                title: Text(it.description, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text('${it.qty} × ${money(it.rate)}'),
-                trailing: Text(money(it.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+                trailing: Text(money(it.amount), style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
           ]),
         ),
         SurfaceCard(
           child: Column(children: [
-            DetailRow(label: 'Total', value: money(inv.total)),
-            DetailRow(label: 'Paid', value: money(inv.paid)),
-            DetailRow(label: 'Balance', value: money(inv.balance)),
+            _moneyRow('Subtotal', money(inv.subtotal)),
+            if (inv.discount > 0) _moneyRow('Discount', '-${money(inv.discount)}'),
+            _moneyRow('GST', money(inv.gstAmount)),
+            const Divider(height: 18),
+            _moneyRow('Total', money(inv.total), strong: true),
+            _moneyRow('Paid', money(inv.paid)),
+            _moneyRow('Balance', money(inv.balance), strong: true, color: inv.balance > 0 ? _invoiceRed : _invoiceGreen),
           ]),
         ),
         if (canWrite)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Column(children: [
-              if (inv.status == 'draft')
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _shareInvoiceLink(inv),
+                icon: const Icon(Icons.link_outlined, size: 18),
+                label: const Text('Share invoice link'),
+              ),
+              if (inv.status == 'draft') ...[
+                const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: _busy ? null : () => _post('api/v1/invoices/${inv.id}/sent', const {}, 'Invoice marked as sent.'),
                   icon: const Icon(Icons.send_outlined, size: 18),
                   label: const Text('Mark sent'),
                 ),
+              ],
               if (inv.status != 'draft' && inv.balance > 0) ...[
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
@@ -214,6 +340,59 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
               ],
             ]),
           ),
+      ]),
+    );
+  }
+
+  Widget _moneyRow(String label, String value, {bool strong = false, Color? color}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(children: [
+        Text(label, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13.5, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
+        const Spacer(),
+        Text(value, style: TextStyle(color: color ?? scheme.onSurface, fontSize: strong ? 15.5 : 14, fontWeight: strong ? FontWeight.w800 : FontWeight.w600)),
+      ]),
+    );
+  }
+
+  Future<void> _shareInvoiceLink(Invoice inv) async {
+    final res = await AppScope.read(context).get('api/v1/invoices/${inv.id}/public-link');
+    if (!mounted) return;
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(coreErrorMessage(res.error))));
+      return;
+    }
+    final link = ((res.data as JsonMap?) ?? const {})['url'] as String?;
+    if (link == null || link.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No public link available.')));
+      return;
+    }
+    await showCopyLinkDialog(
+      context,
+      title: 'Invoice link ready',
+      message: 'Share this link with your client to view and pay this invoice online.',
+      link: link,
+    );
+  }
+}
+
+/// Small white-on-gradient meta chip used in the invoice hero.
+class _HeroMeta extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _HeroMeta({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(999)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 13, color: Colors.white),
+        const SizedBox(width: 5),
+        Text(text, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
       ]),
     );
   }

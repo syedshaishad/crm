@@ -38,6 +38,7 @@ Route::middleware(['installed', 'auth:sanctum', 'api.active', 'license', 'module
     Route::apiResource('projects', ProjectApi::class)->only(['index', 'show'])->middleware('perm:work');
     Route::apiResource('tasks', TaskApi::class)->only(['index', 'show'])->middleware('perm:work');
     Route::apiResource('invoices', InvoiceApi::class)->only(['index', 'show'])->middleware('perm:billing');
+    Route::get('invoices/{invoice}/public-link', [InvoiceApi::class, 'publicLink'])->name('invoices.public-link')->middleware('perm:billing');
     Route::apiResource('payments', PaymentApi::class)->only(['index', 'show'])->middleware('perm:billing');
     Route::apiResource('expenses', ExpenseApi::class)->only(['index', 'show'])->middleware('perm:billing');
     Route::apiResource('proposals', ProposalApi::class)->only(['index', 'show'])->middleware('perm:sales');

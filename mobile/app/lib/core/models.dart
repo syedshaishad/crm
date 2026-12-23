@@ -115,6 +115,9 @@ class Invoice {
   final String? client;
   final int? clientId;
   final String status;
+  final double subtotal;
+  final double discount;
+  final double gstAmount;
   final double total;
   final double paid;
   final double balance;
@@ -122,7 +125,7 @@ class Invoice {
   final String? dueDate;
   final List<InvoiceItem> items;
 
-  const Invoice({required this.id, required this.number, this.client, this.clientId, this.status = 'draft', this.total = 0, this.paid = 0, this.balance = 0, this.issueDate, this.dueDate, this.items = const []});
+  const Invoice({required this.id, required this.number, this.client, this.clientId, this.status = 'draft', this.subtotal = 0, this.discount = 0, this.gstAmount = 0, this.total = 0, this.paid = 0, this.balance = 0, this.issueDate, this.dueDate, this.items = const []});
 
   factory Invoice.fromJson(JsonMap j) => Invoice(
         id: (j['id'] as num?)?.toInt() ?? 0,
@@ -130,6 +133,9 @@ class Invoice {
         client: j['client'] as String?,
         clientId: (j['client_id'] as num?)?.toInt(),
         status: '${j['status'] ?? 'draft'}',
+        subtotal: (j['subtotal'] as num?)?.toDouble() ?? 0,
+        discount: (j['discount'] as num?)?.toDouble() ?? 0,
+        gstAmount: (j['gst_amount'] as num?)?.toDouble() ?? 0,
         total: (j['total'] as num?)?.toDouble() ?? 0,
         paid: (j['paid_amount'] as num?)?.toDouble() ?? 0,
         balance: (j['balance'] as num?)?.toDouble() ?? 0,

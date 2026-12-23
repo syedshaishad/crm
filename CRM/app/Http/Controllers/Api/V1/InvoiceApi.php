@@ -77,5 +77,18 @@ class InvoiceApi extends BaseApi
     {
         return $invoice->isVisibleTo($user);
     }
+
+    /** The client-facing public view URL ({server}/invoices/view/{token}). */
+    public function publicLink(Request $r, Invoice $invoice)
+    {
+        if (! $this->canView($invoice, $r->user())) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+        if (! $invoice->public_token) {
+            $invoice->update(['public_token' => Str::random(32)]);
+        }
+
+        return response()->json(['url' => url('/invoices/view/'.$invoice->public_token)]);
+    }
 }
 

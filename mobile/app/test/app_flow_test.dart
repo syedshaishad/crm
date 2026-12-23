@@ -171,6 +171,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('INV-00007'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Mark sent'), 200);
+    await tester.pumpAndSettle();
     expect(find.text('Mark sent'), findsOneWidget);
 
     await tester.tap(find.text('Mark sent'));
@@ -178,6 +180,8 @@ void main() {
 
     expect(core.invoiceStatus, 'sent');
     expect(find.text('Mark sent'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Record payment'), 200);
+    await tester.pumpAndSettle();
     expect(find.text('Record payment'), findsOneWidget);
   });
 
@@ -405,6 +409,27 @@ void main() {
 
     final context = tester.element(find.textContaining('Welcome back, Ada'));
     expect(Theme.of(context).brightness, Brightness.dark);
+  });
+
+  testWidgets('an invoice detail can share its public link', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Invoices')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('INV-00007'));
+    await tester.pumpAndSettle();
+    // The hero shows the balance-due amount prominently.
+    expect(find.text('BALANCE DUE'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Share invoice link'), 200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share invoice link'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Invoice link ready'), findsOneWidget);
+    expect(find.textContaining('/invoices/view/inv-tok-1'), findsOneWidget);
   });
 
   testWidgets('sending a draft proposal shows the signing link', (tester) async {

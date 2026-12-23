@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../core/models.dart';
 import 'app_scope.dart';
@@ -97,51 +95,12 @@ String? _signingLink(dynamic data, String? serverUrl) {
   return '$serverUrl/proposals/sign/$token';
 }
 
-Future<void> _showSigningLink(BuildContext context, String link) async {
-  await showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Signing link ready'),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Share this link with your client to review and sign the proposal.', style: TextStyle(color: Theme.of(dialogContext).colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 12),
-        Container(
-          width: double.maxFinite,
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
-          child: SelectableText(link, style: const TextStyle(fontSize: 13)),
-        ),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Close')),
-        OutlinedButton(
-          onPressed: () {
-            Navigator.of(dialogContext).pop();
-            // Fire-and-forget: some hosts (tests, restricted desktops) never
-            // answer the clipboard channel; the link stays selectable above.
-            Clipboard.setData(ClipboardData(text: link)).catchError((Object _) {});
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link copied.')));
-          },
-          child: const Text('Copy'),
-        ),
-        FilledButton(
-          onPressed: () async {
-            try {
-              await Share.share('Please review and sign our proposal: $link', subject: 'Proposal signing link');
-            } catch (_) {
-              try {
-                await Clipboard.setData(ClipboardData(text: link));
-              } catch (_) {}
-            }
-            if (!dialogContext.mounted) return;
-            Navigator.of(dialogContext).pop();
-          },
-          child: const Text('Share'),
-        ),
-      ],
-    ),
-  );
-}
+Future<void> _showSigningLink(BuildContext context, String link) => showCopyLinkDialog(
+      context,
+      title: 'Signing link ready',
+      message: 'Share this link with your client to review and sign the proposal.',
+      link: link,
+    );
 
 class ProposalDetailScreen extends StatelessWidget {
   final int proposalId;
