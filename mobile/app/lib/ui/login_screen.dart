@@ -121,6 +121,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextFormField(
                     controller: _password,
                     obscureText: _obscure,
+                    // Never let the keyboard "help" with a password: no
+                    // autocorrect, no suggestions, no auto-capitalization.
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.none,
                     onFieldSubmitted: (_) => _submit(),
                     decoration: InputDecoration(
                       labelText: 'Password',
@@ -137,6 +142,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextFormField(
                       controller: _code,
                       keyboardType: TextInputType.number,
+                      autocorrect: false,
+                      enableSuggestions: false,
                       autofocus: true,
                       decoration: const InputDecoration(
                         labelText: 'Two-factor code',
