@@ -38,6 +38,10 @@ abstract class AuthStore {
   /// Recently used servers, newest first (quick switching between installs).
   Future<List<String>> recentServers();
   Future<List<String>> addRecentServer(String url);
+
+  /// Persisted appearance choice: 'system' | 'light' | 'dark'.
+  Future<String?> themeModeName();
+  Future<void> setThemeModeName(String name);
 }
 
 class SecureAuthStore implements AuthStore {
@@ -45,6 +49,7 @@ class SecureAuthStore implements AuthStore {
   static const _key = 'crm.auth';
   static const _serverKey = 'crm.last_server';
   static const _serversKey = 'crm.recent_servers';
+  static const _themeKey = 'crm.theme_mode';
 
   @override
   Future<SavedAuth?> read() async {
@@ -91,12 +96,19 @@ class SecureAuthStore implements AuthStore {
     await _storage.write(key: _serversKey, value: jsonEncode(kept));
     return kept;
   }
+
+  @override
+  Future<String?> themeModeName() => _storage.read(key: _themeKey);
+
+  @override
+  Future<void> setThemeModeName(String name) => _storage.write(key: _themeKey, value: name);
 }
 
 /// In-memory store for tests and desktop previews.
 class MemoryAuthStore implements AuthStore {
   SavedAuth? saved;
   String? server;
+  String? theme;
   List<String> servers = [];
 
   MemoryAuthStore([this.saved, this.server]);
@@ -126,4 +138,10 @@ class MemoryAuthStore implements AuthStore {
     servers = servers.take(5).toList();
     return servers;
   }
+
+  @override
+  Future<String?> themeModeName() async => theme;
+
+  @override
+  Future<void> setThemeModeName(String name) async => theme = name;
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import 'auth_store.dart';
 import 'models.dart';
@@ -26,11 +27,20 @@ class AppState extends ChangeNotifier {
   ServerInfo? detectedServer;
   String? _checkedUrl;
 
+  /// Appearance choice, persisted across launches.
+  ThemeMode themeMode = ThemeMode.system;
+
   bool ready = false;
 
   AppState({required this.store, required this.createCore});
 
   bool get signedIn => user != null;
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode = mode;
+    await store.setThemeModeName(mode.name);
+    notifyListeners();
+  }
 
   /// The address changed: drop the previous handshake result.
   void forgetDetected() {
@@ -44,6 +54,11 @@ class AppState extends ChangeNotifier {
   Future<void> restore() async {
     lastServer = await store.lastServer();
     recentServers = await store.recentServers();
+    final savedTheme = await store.themeModeName();
+    themeMode = ThemeMode.values.firstWhere(
+      (m) => m.name == savedTheme,
+      orElse: () => ThemeMode.system,
+    );
     final saved = await store.read();
     if (saved != null && saved.token.isNotEmpty && saved.serverUrl.isNotEmpty) {
       try {

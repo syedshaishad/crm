@@ -378,6 +378,35 @@ void main() {
     expect(find.text('View invoice'), findsOneWidget);
   });
 
+  testWidgets('global search finds records across registers', (tester) async {
+    final core = FakeCore();
+    await boot(tester, core);
+    await signIn(tester);
+
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'acme');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Clients'), findsWidgets);
+    expect(find.text('Acme Corp'), findsWidgets);
+    expect(find.text('INV-00007'), findsWidgets);
+  });
+
+  testWidgets('the appearance setting overrides the system theme', (tester) async {
+    final core = FakeCore();
+    final state = await boot(tester, core);
+    await signIn(tester);
+
+    await state.setThemeMode(ThemeMode.dark);
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.textContaining('Welcome back, Ada'));
+    expect(Theme.of(context).brightness, Brightness.dark);
+  });
+
   testWidgets('sending a draft proposal shows the signing link', (tester) async {
     final core = FakeCore();
     await boot(tester, core);

@@ -22,15 +22,18 @@ class CrmApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppScope(
-      state: state,
-      child: MaterialApp(
-        title: 'CRM',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        themeMode: ThemeMode.system,
-        home: const _Gate(),
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, child) => AppScope(
+        state: state,
+        child: MaterialApp(
+          title: 'CRM',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
+          themeMode: state.themeMode,
+          home: const _Gate(),
+        ),
       ),
     );
   }

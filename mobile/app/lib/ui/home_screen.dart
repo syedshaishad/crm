@@ -6,6 +6,7 @@ import 'clients_tab.dart';
 import 'dashboard_tab.dart';
 import 'invoices_tab.dart';
 import 'more_tab.dart';
+import 'search_screen.dart';
 import 'tasks_tab.dart';
 
 /// Signed-in shell: dashboard + the core registers in a bottom nav.
@@ -30,6 +31,11 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text(_titles[_tab], style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.3)),
         actions: [
+          IconButton(
+            tooltip: 'Search',
+            icon: const Icon(Icons.search),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: GestureDetector(
@@ -62,10 +68,13 @@ class _HomeScreenState extends State<HomeScreen> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
+      builder: (sheetContext) => ListenableBuilder(
+        listenable: state,
+        builder: (context, _) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               CircleAvatar(
                 radius: 24,
@@ -96,6 +105,18 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
             const SizedBox(height: 16),
+            const Text('Appearance', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment(value: ThemeMode.system, label: Text('System'), icon: Icon(Icons.brightness_auto_outlined, size: 16)),
+                ButtonSegment(value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode_outlined, size: 16)),
+                ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode_outlined, size: 16)),
+              ],
+              selected: {state.themeMode},
+              onSelectionChanged: (selection) => state.setThemeMode(selection.first),
+            ),
+            const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: () async {
                 Navigator.of(sheetContext).pop();
@@ -105,7 +126,8 @@ class _HomeScreenState extends State<HomeScreen> {
               label: const Text('Sign out'),
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
             ),
-          ]),
+          ])),
+        ),
         ),
       ),
     );

@@ -25,3 +25,5 @@ app/native/
 
 # Native libs copied in by build_android.ps1
 app/android/app/src/main/jniLibs/
+
+app/android/build/
