@@ -30,6 +30,7 @@ class _LeadsScreenState extends State<LeadsScreen> {
         fromJson: Lead.fromJson,
         createForm: () => const LeadFormScreen(),
         tileBuilder: (context, l) => ListTile(
+          leading: const TileIcon(icon: Icons.filter_alt_outlined, color: Color(0xFF7C3AED)),
           title: Text(l.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text([l.name, if ((l.city ?? '').isNotEmpty) l.city!].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [

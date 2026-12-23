@@ -28,6 +28,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
         filterValues: const ['cash', 'bank', 'upi', 'card', 'razorpay', 'credit', 'other'],
         fromJson: Payment.fromJson,
         tileBuilder: (context, p) => ListTile(
+          leading: const TileIcon(icon: Icons.payments_outlined, color: Color(0xFF15803D)),
           title: Text('${p.number} · ${money(p.amount)}', style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text([p.client ?? '', p.invoice ?? ''].where((s) => s.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Text(shortDate(p.paidOn), style: TextStyle(color: Theme.of(context).colorScheme.outline, fontSize: 12)),

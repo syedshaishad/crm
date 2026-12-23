@@ -78,10 +78,7 @@ class _ClientsTabState extends State<ClientsTab> {
           fromJson: Client.fromJson,
           emptyText: _q.isEmpty ? 'No clients yet' : 'No clients match “$_q”',
           itemBuilder: (context, c) => ListTile(
-            leading: CircleAvatar(
-              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-              child: Text(c.name.isNotEmpty ? c.name[0].toUpperCase() : '?', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
-            ),
+            leading: InitialAvatar(name: c.displayName),
             title: Text(c.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(c.email ?? c.phone ?? c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [

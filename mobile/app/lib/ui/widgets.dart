@@ -32,7 +32,6 @@ class StatusBadge extends StatelessWidget {
   final String status;
 
   const StatusBadge(this.status, {super.key});
-
   static const _colors = <String, Color>{
     'draft': Color(0xFF6B7280),
     'sent': Color(0xFF2563EB),
@@ -68,10 +67,14 @@ class StatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
-      child: Text(
-        status.replaceAll('_', ' '),
-        style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.2),
-      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 5),
+        Text(
+          status.replaceAll('_', ' '),
+          style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.2),
+        ),
+      ]),
     );
   }
 }
@@ -125,7 +128,111 @@ class LoadingList extends StatelessWidget {
   const LoadingList({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+  Widget build(BuildContext context) {
+    final block = Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55);
+    Widget bar(double w, double h) => Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(color: block, borderRadius: BorderRadius.circular(6)),
+        );
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      physics: const NeverScrollableScrollPhysics(),
+      shrinkWrap: true,
+      children: [
+        for (var i = 0; i < 6; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Row(children: [
+              Container(width: 44, height: 44, decoration: BoxDecoration(color: block, borderRadius: BorderRadius.circular(12))),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  bar(150 - i * 8.0, 13),
+                  const SizedBox(height: 8),
+                  bar(210 - i * 12.0, 11),
+                ]),
+              ),
+            ]),
+          ),
+      ],
+    );
+  }
+}
+
+/// Circle with a person's initials, tinted deterministically by name so the
+/// same client always gets the same colour.
+class InitialAvatar extends StatelessWidget {
+  final String name;
+  final double radius;
+
+  const InitialAvatar({super.key, required this.name, this.radius = 20});
+
+  static const _palette = [
+    Color(0xFF3D5AFE),
+    Color(0xFF7C3AED),
+    Color(0xFF0D9488),
+    Color(0xFF15803D),
+    Color(0xFFB45309),
+    Color(0xFFDB2777),
+    Color(0xFF2563EB),
+    Color(0xFFDC2626),
+  ];
+
+  String get _initials {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    final first = parts.isNotEmpty && parts.first.isNotEmpty ? parts.first[0] : '?';
+    final second = parts.length > 1 && parts[1].isNotEmpty ? parts[1][0] : '';
+    return (first + second).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hash = name.trim().toLowerCase().codeUnits.fold<int>(0, (a, b) => a + b);
+    final color = _palette[hash % _palette.length];
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: color.withValues(alpha: 0.14),
+      child: Text(_initials, style: TextStyle(color: color, fontSize: radius * 0.72, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+/// Leading icon for list tiles: glyph in a soft tinted rounded square.
+class TileIcon extends StatelessWidget {
+  final IconData icon;
+  final Color? color;
+
+  const TileIcon({super.key, required this.icon, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = color ?? Theme.of(context).colorScheme.primary;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+      child: Icon(icon, size: 20, color: tint),
+    );
+  }
+}
+
+/// Small caps section heading used above grouped content.
+class SectionHeader extends StatelessWidget {
+  final String title;
+
+  const SectionHeader(this.title, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+      child: Text(
+        title.toUpperCase(),
+        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
 }
 
 /// Small label + value pair used on detail sheets.
@@ -159,10 +266,15 @@ class SurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       padding: padding,
-      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.55)),
+      ),
       child: child,
     );
   }
@@ -203,13 +315,13 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(color: brandColor, borderRadius: BorderRadius.circular(12)),
-        child: const Icon(Icons.insights_rounded, color: Colors.white),
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.circular(14)),
+        child: const Icon(Icons.insights_rounded, color: Colors.white, size: 26),
       ),
       const SizedBox(width: 12),
-      const Text('CRM', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+      const Text('CRM', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
     ]);
   }
 }

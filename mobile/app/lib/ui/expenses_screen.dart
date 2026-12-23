@@ -30,6 +30,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         fromJson: Expense.fromJson,
         createForm: () => const ExpenseFormScreen(),
         tileBuilder: (context, e) => ListTile(
+          leading: const TileIcon(icon: Icons.receipt_outlined, color: Color(0xFFB45309)),
           title: Text(e.title, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text([e.number, if ((e.vendor ?? '').isNotEmpty) e.vendor!].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [

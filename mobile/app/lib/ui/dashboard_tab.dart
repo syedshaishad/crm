@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/models.dart';
 import 'app_scope.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 const _green = Color(0xFF15803D);
@@ -58,42 +59,18 @@ class _DashboardTabState extends State<DashboardTab> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 24), children: [
-        SurfaceCard(
-          child: Row(children: [
-            CircleAvatar(
-              radius: 26,
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              child: Text(user?.initials ?? '?', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17)),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Welcome back, ${user?.name.split(' ').first ?? ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(
-                  server == null ? 'Connected to your server' : '${server.name} · v${server.version}',
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
-                ),
-                Text(state.serverUrl ?? '', style: TextStyle(color: Theme.of(context).colorScheme.outline, fontSize: 12)),
-              ]),
-            ),
-          ]),
+        _Hero(
+          userName: user?.name.split(' ').first ?? '',
+          initials: user?.initials ?? '?',
+          serverLine: server == null ? 'Connected to your server' : '${server.name} · v${server.version}',
+          serverUrl: state.serverUrl ?? '',
+          snap: snap,
         ),
         if (_error != null)
           ErrorBanner(message: _error!, onRetry: _load)
         else if (_loading && snap == null)
           const LoadingList()
         else if (snap != null) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(children: [
-              Expanded(child: _Metric(label: 'Outstanding', value: money(snap.stat('outstanding')), icon: Icons.hourglass_bottom)),
-              const SizedBox(width: 10),
-              Expanded(child: _Metric(label: 'Overdue', value: money(snap.stat('overdue')), icon: Icons.warning_amber_rounded, tint: _red)),
-              const SizedBox(width: 10),
-              Expanded(child: _Metric(label: 'Collected', value: money(snap.stat('collected')), icon: Icons.savings_outlined, tint: _green)),
-            ]),
-          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Row(children: [
@@ -109,7 +86,7 @@ class _DashboardTabState extends State<DashboardTab> {
             SurfaceCard(
               padding: EdgeInsets.zero,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text('Recent invoices', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 6), child: Text('RECENT INVOICES', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.9, color: Theme.of(context).colorScheme.onSurfaceVariant))),
                 for (final inv in snap.recentInvoices)
                   ListTile(
                     dense: true,
@@ -126,7 +103,7 @@ class _DashboardTabState extends State<DashboardTab> {
             SurfaceCard(
               padding: EdgeInsets.zero,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text('Due this week', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 6), child: Text('DUE THIS WEEK', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.9, color: Theme.of(context).colorScheme.onSurfaceVariant))),
                 for (final t in snap.dueTasks)
                   ListTile(
                     dense: true,
@@ -142,25 +119,83 @@ class _DashboardTabState extends State<DashboardTab> {
   }
 }
 
-class _Metric extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color? tint;
+/// Gradient header: who you are, where you're connected, and the money
+/// position at a glance (outstanding big, collected/overdue as chips).
+class _Hero extends StatelessWidget {
+  final String userName;
+  final String initials;
+  final String serverLine;
+  final String serverUrl;
+  final DashboardSnapshot? snap;
 
-  const _Metric({required this.label, required this.value, required this.icon, this.tint});
+  const _Hero({required this.userName, required this.initials, required this.serverLine, required this.serverUrl, required this.snap});
 
   @override
   Widget build(BuildContext context) {
-    final color = tint ?? Theme.of(context).colorScheme.primary;
+    final rate = (snap?.stat('collection_rate') ?? 0).clamp(0, 100) / 100;
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(16)),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.circular(20)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 20, color: color),
-        const SizedBox(height: 10),
-        FittedBox(child: Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.5))),
-        Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+        Row(children: [
+          CircleAvatar(
+            radius: 23,
+            backgroundColor: Colors.white.withValues(alpha: 0.22),
+            child: Text(initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Welcome back, $userName', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+              Text(serverLine, style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12.5)),
+              Text(serverUrl, style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 11.5)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 20),
+        Text('OUTSTANDING', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+        const SizedBox(height: 2),
+        FittedBox(
+          child: Text(snap == null ? '…' : money(snap!.stat('outstanding')), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+        ),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, children: [
+          _HeroChip(icon: Icons.savings_outlined, text: 'Collected ${snap == null ? '…' : money(snap!.stat('collected'))}'),
+          _HeroChip(icon: Icons.warning_amber_rounded, text: 'Overdue ${snap == null ? '…' : money(snap!.stat('overdue'))}'),
+        ]),
+        const SizedBox(height: 14),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: snap == null ? null : rate,
+            minHeight: 6,
+            backgroundColor: Colors.white.withValues(alpha: 0.25),
+            valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(snap == null ? 'Loading your numbers…' : '${(rate * 100).round()}% collected', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
+      ]),
+    );
+  }
+}
+
+class _HeroChip extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _HeroChip({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(999)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 14, color: Colors.white),
+        const SizedBox(width: 5),
+        Text(text, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
       ]),
     );
   }
@@ -176,7 +211,11 @@ class _CountChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.55)),
+      ),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Text('$value', style: const TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(width: 6),

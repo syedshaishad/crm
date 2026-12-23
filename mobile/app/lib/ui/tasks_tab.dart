@@ -47,9 +47,9 @@ class _TasksTabState extends State<TasksTab> {
           fromJson: TaskItem.fromJson,
           emptyText: _status == 'all' ? 'No tasks yet' : 'No ${_status.replaceAll('_', ' ')} tasks',
           itemBuilder: (context, t) => ListTile(
-            leading: Icon(
-              t.status == 'done' ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: t.status == 'done' ? const Color(0xFF15803D) : Theme.of(context).colorScheme.outline,
+            leading: TileIcon(
+              icon: t.status == 'done' ? Icons.check_circle : Icons.radio_button_unchecked,
+              color: t.status == 'done' ? const Color(0xFF15803D) : null,
             ),
             title: Text(t.title, style: TextStyle(fontWeight: FontWeight.w600, decoration: t.status == 'done' ? TextDecoration.lineThrough : null)),
             subtitle: Text(

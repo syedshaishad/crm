@@ -30,6 +30,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         fromJson: Project.fromJson,
         createForm: () => const ProjectFormScreen(),
         tileBuilder: (context, p) => ListTile(
+          leading: const TileIcon(icon: Icons.folder_outlined, color: Color(0xFF0D9488)),
           title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(p.client ?? 'No client', maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [

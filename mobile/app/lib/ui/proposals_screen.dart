@@ -34,6 +34,7 @@ class _ProposalsScreenState extends State<ProposalsScreen> {
         fromJson: Proposal.fromJson,
         createForm: () => const DocumentFormScreen(kind: DocKind.proposal),
         tileBuilder: (context, p) => ListTile(
+          leading: const TileIcon(icon: Icons.description_outlined),
           title: Text(p.number, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(p.client ?? p.subject ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [

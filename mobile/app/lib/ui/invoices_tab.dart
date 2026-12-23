@@ -62,6 +62,7 @@ class _InvoicesTabState extends State<InvoicesTab> {
           fromJson: Invoice.fromJson,
           emptyText: _status == 'all' ? 'No invoices yet' : 'No $_status invoices',
           itemBuilder: (context, inv) => ListTile(
+            leading: const TileIcon(icon: Icons.receipt_long_outlined),
             title: Row(children: [
               Expanded(child: Text(inv.number, style: const TextStyle(fontWeight: FontWeight.w600))),
               StatusBadge(inv.status),

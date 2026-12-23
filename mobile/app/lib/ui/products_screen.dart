@@ -28,6 +28,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         fromJson: Product.fromJson,
         createForm: () => const ProductFormScreen(),
         tileBuilder: (context, p) => ListTile(
+          leading: const TileIcon(icon: Icons.inventory_2_outlined, color: Color(0xFF0D9488)),
           title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text([p.sku ?? '', p.hsnCode ?? ''].where((s) => s.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Text(money(p.rate), style: const TextStyle(fontWeight: FontWeight.w600)),

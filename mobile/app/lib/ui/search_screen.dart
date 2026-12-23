@@ -131,7 +131,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             const _SectionTitle('Clients'),
                             for (final c in _clients)
                               ListTile(
-                                leading: const Icon(Icons.people_outline),
+                                leading: const TileIcon(icon: Icons.people_outline),
                                 title: Text(c.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
                                 subtitle: Text(c.email ?? c.phone ?? ''),
                                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: c.id, fallback: c))),
@@ -141,7 +141,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             const _SectionTitle('Invoices'),
                             for (final inv in _invoices)
                               ListTile(
-                                leading: const Icon(Icons.receipt_long_outlined),
+                                leading: const TileIcon(icon: Icons.receipt_long_outlined),
                                 title: Text(inv.number, style: const TextStyle(fontWeight: FontWeight.w600)),
                                 subtitle: Text(inv.client ?? ''),
                                 trailing: StatusBadge(inv.status),
@@ -152,7 +152,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             const _SectionTitle('Tasks'),
                             for (final t in _tasks)
                               ListTile(
-                                leading: const Icon(Icons.task_alt_outlined),
+                                leading: const TileIcon(icon: Icons.task_alt_outlined, color: Color(0xFF15803D)),
                                 title: Text(t.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                                 subtitle: Text(t.project ?? t.status),
                                 trailing: PriorityDot(priority: t.priority),
@@ -163,7 +163,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             const _SectionTitle('Leads'),
                             for (final l in _leads)
                               ListTile(
-                                leading: const Icon(Icons.filter_alt_outlined),
+                                leading: const TileIcon(icon: Icons.filter_alt_outlined, color: Color(0xFF7C3AED)),
                                 title: Text(l.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
                                 subtitle: Text(l.name),
                                 trailing: StatusBadge(l.stage),
