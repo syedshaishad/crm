@@ -25,6 +25,7 @@ class DashboardTab extends StatefulWidget {
 class _DashboardTabState extends State<DashboardTab> {
   bool _loaded = false;
   bool _loading = true;
+  bool _stale = false;
   String? _error;
   DashboardSnapshot? _snap;
 
@@ -51,6 +52,7 @@ class _DashboardTabState extends State<DashboardTab> {
         return;
       }
       _snap = DashboardSnapshot.fromJson((res.data as JsonMap?) ?? const {});
+      _stale = res.stale;
     });
   }
 
@@ -71,6 +73,7 @@ class _DashboardTabState extends State<DashboardTab> {
           serverUrl: state.serverUrl ?? '',
           snap: snap,
         ),
+        if (_stale) const StaleBanner(),
         if (_error != null)
           ErrorBanner(message: _error!, onRetry: _load)
         else if (_loading && snap == null)

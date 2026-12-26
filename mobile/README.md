@@ -41,8 +41,11 @@ mobile/
   and executes each one in a short-lived isolate (`Isolate.run`), so a slow
   server never freezes the UI. The bridge is JSON over a tiny C ABI, which keeps
   the ABI stable without a codegen step.
-- **The server is the source of truth.** The app is online-only for now: lists
-  are fetched from the v1 API, nothing is cached locally except the session.
+- **Offline cache.** GET responses for the dashboard, first pages of the
+  registers and opened records are cached in secure storage (scoped per
+  server+user, bounded FIFO). When the network fails, the last good response
+  is served flagged *stale* (amber banner on dashboard/lists/details); auth
+  errors never fall back. Any successful write or sign-out clears the cache.
 - **Web preview.** Browsers have no `dart:ffi`, so on the web the app uses
   `session_web.dart` (plain `http` calls with the same JSON envelope) behind a
   conditional import. The Rust core remains the real path on Android, iOS and

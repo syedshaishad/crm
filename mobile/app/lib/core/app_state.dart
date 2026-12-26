@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'auth_store.dart';
+import 'cache_store.dart';
 import 'models.dart';
 import 'session.dart';
 
@@ -32,7 +35,9 @@ class AppState extends ChangeNotifier {
 
   bool ready = false;
 
-  AppState({required this.store, required this.createCore});
+  AppState({required this.store, required this.createCore, CacheStore? cache}) : _cache = cache;
+
+  final CacheStore? _cache;
 
   bool get signedIn => user != null;
 
@@ -140,6 +145,7 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
     await store.clear();
+    await _clearCache();
     _core = null;
     user = null;
     server = null;
@@ -148,13 +154,66 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<CoreResult> get(String path) async => _core?.get(path) ?? _notSignedIn();
+  Future<CoreResult> get(String path) async {
+    final core = _core;
+    if (core == null) return _notSignedIn();
+    final res = await core.get(path);
+    if (res.ok) {
+      if (_cacheable(path)) {
+        try {
+          await _cache?.write(_cacheKey(path), jsonEncode(res.data));
+        } catch (_) {
+          // Caching must never break a successful read.
+        }
+      }
+      return res;
+    }
+    // Offline fallback: serve the last good response for this path, flagged
+    // stale so screens can say so. Only network failures fall back — auth
+    // and validation errors stay visible.
+    if (_cacheable(path) && res.error?.kind == 'network') {
+      try {
+        final raw = await _cache?.read(_cacheKey(path));
+        if (raw != null) return CoreResult.ok(jsonDecode(raw), stale: true);
+      } catch (_) {}
+    }
+    return res;
+  }
 
-  Future<CoreResult> post(String path, JsonMap body) async => _core?.post(path, body) ?? _notSignedIn();
+  Future<CoreResult> post(String path, JsonMap body) async {
+    final res = await (_core?.post(path, body) ?? _notSignedIn());
+    if (res.ok) await _clearCache();
+    return res;
+  }
 
-  Future<CoreResult> put(String path, JsonMap body) async => _core?.put(path, body) ?? _notSignedIn();
+  Future<CoreResult> put(String path, JsonMap body) async {
+    final res = await (_core?.put(path, body) ?? _notSignedIn());
+    if (res.ok) await _clearCache();
+    return res;
+  }
 
-  Future<CoreResult> delete(String path) async => _core?.delete(path) ?? _notSignedIn();
+  Future<CoreResult> delete(String path) async {
+    final res = await (_core?.delete(path) ?? _notSignedIn());
+    if (res.ok) await _clearCache();
+    return res;
+  }
+
+  Future<void> _clearCache() async {
+    try {
+      await _cache?.clearAll();
+    } catch (_) {}
+  }
+
+  String _cacheKey(String path) => '${serverUrl ?? ''}#${user?.id ?? 0}#$path';
+
+  /// Dashboard, first pages of the registers and single opened records are
+  /// worth keeping offline; deep pages and searches are not.
+  bool _cacheable(String path) {
+    if (path == 'api/v1/dashboard') return true;
+    final firstPage = !path.contains('page=') || path.contains('page=1');
+    if (!firstPage) return false;
+    return RegExp(r'^api/v1/(clients|invoices|tasks|leads|projects|payments|expenses|proposals|products)(/\d+)?(\?.*)?$').hasMatch(path);
+  }
 
   static Future<CoreResult> _notSignedIn() async =>
       const CoreResult.fail(CoreError(kind: 'config', message: 'Not signed in.'));

@@ -5,6 +5,7 @@ import 'package:crm_mobile/core/session.dart';
 class FakeCore implements CoreApi {
   CoreError? loginError;
   CoreError? serverError;
+  bool offline = false;
   final List<String> deletedPaths = [];
   String? token;
   int loginCalls = 0;
@@ -178,6 +179,7 @@ class FakeCore implements CoreApi {
       if (serverError != null) return CoreResult.fail(serverError!);
       return const CoreResult.ok({'ok': true, 'product': 'crm', 'name': 'CRM', 'version': '1.0.0'});
     }
+    if (offline) return const CoreResult.fail(CoreError(kind: 'network', message: 'Could not reach the server.'));
     if (path.startsWith('api/v1/dashboard')) return const CoreResult.ok(dashboardJson);
     if (path.startsWith('api/v1/clients/')) {
       final id = int.tryParse(path.split('/').last) ?? 0;

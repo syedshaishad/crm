@@ -42,6 +42,7 @@ class _ApiListState<T> extends State<ApiList<T>> {
   int _total = 0;
   bool _loading = true;
   bool _loadingMore = false;
+  bool _stale = false;
   CoreError? _error;
 
   @override
@@ -85,6 +86,7 @@ class _ApiListState<T> extends State<ApiList<T>> {
         return;
       }
       final page = ApiPage.fromJson((res.data as JsonMap?) ?? const {}, widget.fromJson);
+      _stale = res.stale;
       _items.addAll(page.items);
       _page = page.currentPage;
       _lastPage = page.lastPage;
@@ -106,9 +108,12 @@ class _ApiListState<T> extends State<ApiList<T>> {
     }
 
     final canLoadMore = _page < _lastPage;
-    return RefreshIndicator(
-      onRefresh: () => _load(reset: true),
-      child: ListView.separated(
+    return Column(children: [
+      if (_stale) const StaleBanner(),
+      Expanded(
+        child: RefreshIndicator(
+          onRefresh: () => _load(reset: true),
+          child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 24),
         itemCount: _items.length + (canLoadMore ? 1 : 0),
@@ -124,7 +129,9 @@ class _ApiListState<T> extends State<ApiList<T>> {
           }
           return widget.itemBuilder(context, _items[i]);
         },
+          ),
+        ),
       ),
-    );
+    ]);
   }
 }

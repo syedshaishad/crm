@@ -34,6 +34,7 @@ class RecordDetailScreen extends StatefulWidget {
 
 class _RecordDetailScreenState extends State<RecordDetailScreen> {
   bool _loading = true;
+  bool _stale = false;
   String? _error;
   JsonMap _json = const {};
 
@@ -57,6 +58,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
         return;
       }
       _json = unwrapSingle(res.data);
+      _stale = res.stale;
     });
   }
 
@@ -108,7 +110,12 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
           ? const LoadingList()
           : _error != null
               ? ErrorBanner(message: _error!, onRetry: _load)
-              : RefreshIndicator(onRefresh: _load, child: widget.builder(context, _json, RecordActions(post: _post, deleteRecord: _deleteRecord, reload: _load, canWrite: canWrite))),
+              : Column(children: [
+                  if (_stale) const StaleBanner(),
+                  Expanded(
+                    child: RefreshIndicator(onRefresh: _load, child: widget.builder(context, _json, RecordActions(post: _post, deleteRecord: _deleteRecord, reload: _load, canWrite: canWrite))),
+                  ),
+                ]),
     );
   }
 }

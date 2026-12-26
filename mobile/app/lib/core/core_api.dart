@@ -28,8 +28,11 @@ class CoreResult {
   final dynamic data;
   final CoreError? error;
 
-  const CoreResult.ok(this.data) : error = null;
-  const CoreResult.fail(this.error) : data = null;
+  /// True when [data] came from the offline cache instead of the network.
+  final bool stale;
+
+  const CoreResult.ok(this.data, {this.stale = false}) : error = null;
+  const CoreResult.fail(this.error) : data = null, stale = false;
 
   bool get ok => error == null;
 }

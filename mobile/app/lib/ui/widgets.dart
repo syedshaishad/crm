@@ -359,6 +359,26 @@ Future<bool> confirmDelete(BuildContext context) async {
   return result == true;
 }
 
+/// Amber strip shown when content comes from the offline cache.
+class StaleBanner extends StatelessWidget {
+  const StaleBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Icon(Icons.cloud_off_outlined, size: 18, color: scheme.onSecondaryContainer),
+        const SizedBox(width: 8),
+        Expanded(child: Text("You're offline — showing saved data. Pull to retry.", style: TextStyle(color: scheme.onSecondaryContainer, fontSize: 13))),
+      ]),
+    );
+  }
+}
+
 /// Branded heading used by the login gate and splash.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key});

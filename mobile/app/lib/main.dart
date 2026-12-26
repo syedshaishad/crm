@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/app_state.dart';
 import 'core/auth_store.dart';
+import 'core/cache_store.dart';
 import 'core/session.dart';
 import 'ui/app_scope.dart';
 import 'ui/home_screen.dart';
@@ -10,7 +11,7 @@ import 'ui/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final state = AppState(store: SecureAuthStore(), createCore: openCore);
+  final state = AppState(store: SecureAuthStore(), createCore: openCore, cache: SecureCacheStore());
   runApp(CrmApp(state: state));
   state.restore();
 }
