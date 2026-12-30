@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
-use Database\Seeders\DemoServerSeeder;
+use App\Support\DemoServerSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +73,10 @@ class DemoReset extends Command
             // Best effort: a locked file must not fail the whole reset.
         }
 
-        $this->call('db:seed', ['--class' => DemoServerSeeder::class, '--force' => true]);
+        // The seeder lives in app/Support (not database/seeders) because the
+        // release package ships migrations only — seeders never reach a
+        // production install, but this one must.
+        (new DemoServerSeeder)->run();
         $this->info("Demo reset complete ({$tables->count()} tables wiped and re-seeded).");
 
         return self::SUCCESS;
