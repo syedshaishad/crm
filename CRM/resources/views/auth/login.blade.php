@@ -25,6 +25,13 @@
       <button class="btn brand" style="width:100%;justify-content:center">Sign in</button>
     </form>
     <p class="hint" style="margin-top:12px"><a href="{{ route('password.request') }}">Forgot password?</a> · <a href="{{ route('portal.login') }}">Client login →</a></p>
+    @if(config('demo.enabled'))
+      <div style="margin-top:16px;border:1px dashed var(--border, #d4d4d8);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.7">
+        <strong>Live demo account</strong> — explore freely, data resets every hour.<br>
+        Email: <code>{{ config('demo.email') }}</code><br>
+        Password: <code>{{ config('demo.password') }}</code>
+      </div>
+    @endif
   </div></div>
 </div></div>
 @include('auth._theme')

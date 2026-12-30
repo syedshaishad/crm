@@ -100,7 +100,7 @@ Route::middleware(['installed', 'license'])->group(function () {
     Route::get('/work', [DashboardController::class, 'work'])->middleware('auth')->name('dashboard.work');
     Route::get('/cashflow', [DashboardController::class, 'cashflow'])->middleware('auth')->name('dashboard.cashflow');
 
-    Route::middleware(['auth', 'module'])->group(function () {
+    Route::middleware(['auth', 'module', 'demo.guard'])->group(function () {
         Route::get('search', [SearchController::class, 'index'])->name('search');
         Route::get('saved-views', [SavedViewController::class, 'index'])->name('saved-views.index');
         Route::post('saved-views', [SavedViewController::class, 'store'])->name('saved-views.store');

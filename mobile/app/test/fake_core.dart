@@ -177,7 +177,13 @@ class FakeCore implements CoreApi {
     getCalls++;
     if (path.startsWith('api/v1/server')) {
       if (serverError != null) return CoreResult.fail(serverError!);
-      return const CoreResult.ok({'ok': true, 'product': 'crm', 'name': 'CRM', 'version': '1.0.0'});
+      return const CoreResult.ok({
+        'ok': true,
+        'product': 'crm',
+        'name': 'CRM',
+        'version': '1.0.0',
+        'demo': {'email': 'demo@demo.local', 'password': 'Demo1234!'},
+      });
     }
     if (offline) return const CoreResult.fail(CoreError(kind: 'network', message: 'Could not reach the server.'));
     if (path.startsWith('api/v1/dashboard')) return const CoreResult.ok(dashboardJson);

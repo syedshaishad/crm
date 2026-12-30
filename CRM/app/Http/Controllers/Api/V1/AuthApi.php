@@ -17,12 +17,23 @@ class AuthApi extends BaseApi
     /** Public handshake: lets the app confirm the URL is a CRM server before login. */
     public function server()
     {
-        return response()->json([
+        $body = [
             'ok' => true,
             'product' => 'crm',
             'name' => config('app.name') ?: 'CRM',
             'version' => app_version(),
-        ]);
+        ];
+        // Public demo servers advertise their shared visitor login right in
+        // the handshake, so the mobile login screen can offer it (the same
+        // credentials are printed on the web login page and /demo landing).
+        if (config('demo.enabled')) {
+            $body['demo'] = [
+                'email' => (string) config('demo.email'),
+                'password' => (string) config('demo.password'),
+            ];
+        }
+
+        return response()->json($body);
     }
 
     /** Exchange server credentials for a Sanctum token. */

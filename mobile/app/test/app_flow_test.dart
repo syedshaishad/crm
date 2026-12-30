@@ -56,6 +56,21 @@ void main() {
     expect(find.text('Prepare December report'), findsOneWidget);
   });
 
+  testWidgets('the demo chip fills the demo credentials after a failed attempt', (tester) async {
+    final core = FakeCore()..loginError = const CoreError(kind: 'http', status: 401, message: 'Invalid credentials.');
+    await boot(tester, core);
+    await signIn(tester);
+    expect(find.text('Demo account — tap to fill'), findsOneWidget);
+
+    core.loginError = null;
+    await tester.tap(find.text('Demo account — tap to fill'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Welcome back, Ada'), findsOneWidget);
+  });
+
   testWidgets('wrong credentials show the server error and stay on login', (tester) async {
     final core = FakeCore()..loginError = const CoreError(kind: 'http', status: 401, message: 'Invalid credentials.');
     await boot(tester, core);

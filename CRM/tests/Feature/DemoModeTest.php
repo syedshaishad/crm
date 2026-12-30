@@ -66,4 +66,19 @@ class DemoModeTest extends TestCase
 
         $this->actingAs($demo)->delete('/trash/clients/1')->assertForbidden();
     }
+
+    public function test_demo_user_can_view_but_not_change_settings(): void
+    {
+        config(['demo.enabled' => true]);
+        $this->artisan('demo:reset')->assertExitCode(0);
+        $demo = User::where('email', config('demo.email'))->firstOrFail();
+        $this->assertSame('admin', $demo->role);
+
+        // Settings pages render read-only for the demo account...
+        $this->actingAs($demo)->get('/settings/general')->assertOk();
+        $this->actingAs($demo)->get('/settings/license')->assertOk();
+        // ...but nothing there can be changed.
+        $this->actingAs($demo)->post('/settings/license/activate', ['license_key' => 'XXXX-XXXX-XXXX-XXXX-XXXX'])->assertForbidden();
+        $this->actingAs($demo)->put('/settings/account', ['name' => 'Hacked'])->assertForbidden();
+    }
 }

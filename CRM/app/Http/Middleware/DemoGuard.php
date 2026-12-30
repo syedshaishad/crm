@@ -33,10 +33,14 @@ class DemoGuard
             'settings/webhooks',
             'settings/backups',
             'settings/account/2fa',
+            'import-export',
         ];
+        // Settings stay visible in the demo (the visitor account is an
+        // admin), but nothing there can be changed or downloaded.
+        $isRead = in_array($request->method(), ['GET', 'HEAD'], true);
         foreach ($blockedPrefixes as $prefix) {
-            if (str_starts_with($path, $prefix)) {
-                abort(403, 'This area is disabled in the live demo.');
+            if (str_starts_with($path, $prefix) && (! $isRead || str_contains($path, 'download'))) {
+                abort(403, 'This area is read-only in the live demo.');
             }
         }
         // Profile/password changes would lock every visitor out.

@@ -34,7 +34,17 @@ class MobileAuthApiTest extends TestCase
     {
         $this->getJson('/api/v1/server')->assertOk()
             ->assertJson(['ok' => true, 'product' => 'crm'])
-            ->assertJsonStructure(['name', 'version']);
+            ->assertJsonStructure(['name', 'version'])
+            ->assertJsonMissingPath('demo');
+    }
+
+    public function test_server_handshake_advertises_demo_login_when_enabled(): void
+    {
+        config(['demo.enabled' => true, 'demo.email' => 'demo@demo.local', 'demo.password' => 'Demo1234!']);
+
+        $this->getJson('/api/v1/server')->assertOk()
+            ->assertJsonPath('demo.email', 'demo@demo.local')
+            ->assertJsonPath('demo.password', 'Demo1234!');
     }
 
     public function test_login_returns_a_token_that_authenticates_api_calls(): void

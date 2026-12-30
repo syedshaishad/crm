@@ -37,9 +37,9 @@ class DemoServerSeeder extends Seeder
             ['email' => config('demo.manager_email', 'demo-manager@demo.local')],
             ['name' => 'Demo Manager', 'password' => bcrypt($password), 'role' => 'manager', 'is_active' => true],
         );
-        $demo = User::firstOrCreate(
+        $demo = User::updateOrCreate(
             ['email' => config('demo.email', 'demo@demo.local')],
-            ['name' => (string) config('demo.name', 'Demo User'), 'password' => bcrypt($password), 'role' => 'staff', 'is_active' => true],
+            ['name' => (string) config('demo.name', 'Demo User'), 'password' => bcrypt($password), 'role' => 'admin', 'is_active' => true],
         );
 
         $clients = [];

@@ -112,7 +112,7 @@ class AppState extends ChangeNotifier {
         return CoreError(kind: 'config', message: 'That address did not answer as a CRM server. $detail');
       }
       final m = hs.data as JsonMap? ?? const {};
-      detectedServer = ServerInfo.fromJson({'name': m['name'], 'version': m['version']});
+      detectedServer = ServerInfo.fromJson(m);
       _checkedUrl = serverUrl;
       notifyListeners();
     }

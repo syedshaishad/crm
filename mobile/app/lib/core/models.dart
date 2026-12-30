@@ -22,12 +22,22 @@ class ServerInfo {
   final String name;
   final String version;
 
-  const ServerInfo({required this.name, required this.version});
+  /// Public demo servers advertise their shared visitor login in the
+  /// handshake so the login screen can offer it; null elsewhere.
+  final String? demoEmail;
+  final String? demoPassword;
 
-  factory ServerInfo.fromJson(JsonMap j) => ServerInfo(
-        name: '${j['name'] ?? 'CRM'}',
-        version: '${j['version'] ?? ''}',
-      );
+  const ServerInfo({required this.name, required this.version, this.demoEmail, this.demoPassword});
+
+  factory ServerInfo.fromJson(JsonMap j) {
+    final demo = j['demo'] as JsonMap?;
+    return ServerInfo(
+      name: '${j['name'] ?? 'CRM'}',
+      version: '${j['version'] ?? ''}',
+      demoEmail: demo?['email'] as String?,
+      demoPassword: demo?['password'] as String?,
+    );
+  }
 
   JsonMap toJson() => {'name': name, 'version': version};
 }

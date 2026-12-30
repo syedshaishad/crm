@@ -16,7 +16,8 @@
 return [
     'enabled' => (bool) env('DEMO_MODE', false),
 
-    // The shared visitor account (staff role; sees only its own documents).
+    // The shared visitor account (admin role so Settings stays visible in
+    // the demo; DemoGuard makes those pages read-only for this account).
     'email' => (string) env('DEMO_EMAIL', 'demo@demo.local'),
     'name' => (string) env('DEMO_NAME', 'Demo User'),
     'password' => (string) env('DEMO_PASSWORD', 'Demo1234!'),

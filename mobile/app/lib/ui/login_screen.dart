@@ -112,10 +112,19 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your server address' : null,
                   ),
-                  _ServerChips(onPick: (url) {
-                    AppScope.read(context).forgetDetected();
-                    setState(() => _server.text = url);
-                  }),
+                  _ServerChips(
+                    onPick: (url) {
+                      AppScope.read(context).forgetDetected();
+                      setState(() => _server.text = url);
+                    },
+                    onFillDemo: () {
+                      final detected = AppScope.read(context).detectedServer;
+                      setState(() {
+                        _email.text = detected?.demoEmail ?? '';
+                        _password.text = detected?.demoPassword ?? '';
+                      });
+                    },
+                  ),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _email,
@@ -198,8 +207,9 @@ class _LoginScreenState extends State<LoginScreen> {
 /// recently used servers for one-tap switching.
 class _ServerChips extends StatelessWidget {
   final ValueChanged<String> onPick;
+  final VoidCallback? onFillDemo;
 
-  const _ServerChips({required this.onPick});
+  const _ServerChips({required this.onPick, this.onFillDemo});
 
   @override
   Widget build(BuildContext context) {
@@ -217,6 +227,13 @@ class _ServerChips extends StatelessWidget {
             avatar: const Icon(Icons.check_circle, size: 16, color: Color(0xFF15803D)),
             label: Text('Connected to ${detected.name} v${detected.version}', style: TextStyle(color: scheme.onSurface)),
             visualDensity: VisualDensity.compact,
+          ),
+        if (detected?.demoEmail != null && onFillDemo != null)
+          ActionChip(
+            avatar: const Icon(Icons.science_outlined, size: 15),
+            label: const Text('Demo account — tap to fill'),
+            visualDensity: VisualDensity.compact,
+            onPressed: onFillDemo,
           ),
         for (final s in recent)
           ActionChip(
