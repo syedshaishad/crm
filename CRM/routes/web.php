@@ -68,6 +68,29 @@ Route::middleware('not.installed')->prefix('install')->name('installer.')->group
 
 /*
 |--------------------------------------------------------------------------
+| Public demo entry (only does anything when DEMO_MODE=true)
+|--------------------------------------------------------------------------
+| One shared visitor login + landing page. The hourly demo:reset schedule
+| wipes all demo data, so anything a visitor changes disappears within the
+| hour; DemoGuard blocks licence/settings/user areas for that account.
+*/
+Route::middleware('installed')->group(function () {
+    Route::get('/demo', fn () => view('demo.landing'))->name('demo.landing');
+    Route::post('/demo/login', function (Request $r) {
+        if (! config('demo.enabled')) {
+            abort(404);
+        }
+        $user = \App\Models\User::where('email', config('demo.email', 'demo@demo.local'))->first();
+        abort_unless($user && $user->is_active, 404, 'Demo login is not set up yet.');
+        \Illuminate\Support\Facades\Auth::login($user);
+        $r->session()->regenerate();
+
+        return redirect()->intended('/');
+    })->middleware(['guest', 'throttle:10,1'])->name('demo.login');
+});
+
+/*
+|--------------------------------------------------------------------------
 | App (only when installed; license gate where enforcement enabled)
 |--------------------------------------------------------------------------
 */

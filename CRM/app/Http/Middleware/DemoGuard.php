@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+
+/**
+ * Demo-mode guard: while DEMO_MODE is on, the shared demo visitor account
+ * can explore the whole workspace but cannot touch the areas that would
+ * break the demo for everyone else — licence, updates, user management,
+ * API/webhook administration, backups, account credentials and Trash purge.
+ * Everything else (including hourly data resets) keeps the demo safe.
+ */
+class DemoGuard
+{
+    public function handle(Request $request, Closure $next)
+    {
+        if (! config('demo.enabled')) {
+            return $next($request);
+        }
+        $user = auth()->user();
+        if (! $user || ($user->email ?? null) !== config('demo.email')) {
+            return $next($request);
+        }
+
+        $path = $request->path();
+        $blockedPrefixes = [
+            'settings/license',
+            'settings/updates',
+            'settings/users',
+            'settings/api',
+            'settings/webhooks',
+            'settings/backups',
+            'settings/account/2fa',
+        ];
+        foreach ($blockedPrefixes as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                abort(403, 'This area is disabled in the live demo.');
+            }
+        }
+        // Profile/password changes would lock every visitor out.
+        if ($path === 'settings/account' && $request->method() !== 'GET') {
+            abort(403, 'This area is disabled in the live demo.');
+        }
+        // Permanent purge from Trash would delete beyond the hourly reset's
+        // reach in the same request cycle; deletes to Trash stay allowed.
+        if ($request->route()?->getName() === 'trash.destroy') {
+            abort(403, 'This area is disabled in the live demo.');
+        }
+
+        return $next($request);
+    }
+}

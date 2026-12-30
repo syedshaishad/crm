@@ -53,6 +53,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Poor-man's cron last: web traffic fires due scheduled tasks (backups,
         // reminders, recurring) in the background when no system cron exists.
         $middleware->append(\App\Http\Middleware\SchedulerHeartbeat::class);
+        // Demo-mode restrictions for the shared visitor account (no-op
+        // unless DEMO_MODE is on).
+        $middleware->append(\App\Http\Middleware\DemoGuard::class);
         // Razorpay calls back server-to-server with its own HMAC signature — no session/CSRF.
         // Same for the public client checkout (token-guarded + throttled API-style calls).
         // Behind CloudPanel/nginx the app sees the proxy, not the visitor.
