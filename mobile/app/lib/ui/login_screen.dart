@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
 
 import '../core/session.dart';
 import 'app_scope.dart';
@@ -171,8 +172,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ],
                   const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: _busy ? null : _submit,
+                  FButton(
+                    onPress: _busy ? null : _submit,
                     child: _busy
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                         : const Text('Sign in'),

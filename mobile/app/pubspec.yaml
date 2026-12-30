@@ -4,7 +4,7 @@ publish_to: 'none'
 version: 0.1.0+1
 
 environment:
-  sdk: ^3.5.0
+  sdk: ^3.10.0
 
 dependencies:
   flutter:
@@ -13,10 +13,21 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   http: ^1.2.0
   share_plus: ^12.0.1
+  forui: ^0.28.1
+  iconoir_flutter: ^7.12.2
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  forui_cli: ^0.28.0
 
 flutter:
+  fonts:
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit/Outfit.ttf
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope/Manrope.ttf
   uses-material-design: true

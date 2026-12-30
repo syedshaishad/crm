@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
 
 /// Shared scaffold for create/edit forms: one scrollable column of fields and
 /// a save button that shows progress while the request is in flight.
@@ -36,8 +37,8 @@ class FormPage extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: FilledButton(
-                onPressed: busy ? null : onSave,
+              child: FButton(
+                onPress: busy ? null : onSave,
                 child: busy
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
                     : Text(saveLabel),
