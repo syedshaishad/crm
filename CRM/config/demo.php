@@ -25,4 +25,9 @@ return [
     // Seed companions so the demo dataset looks like a real workspace.
     'admin_email' => (string) env('DEMO_ADMIN_EMAIL', 'demo-admin@demo.local'),
     'manager_email' => (string) env('DEMO_MANAGER_EMAIL', 'demo-manager@demo.local'),
+
+    // Shared visitor login for the client portal (/portal/login); attached
+    // to the first seeded client in DemoServerSeeder.
+    'client_email' => (string) env('DEMO_CLIENT_EMAIL', 'client@demo.local'),
+    'client_password' => (string) env('DEMO_CLIENT_PASSWORD', 'Demo1234!'),
 ];

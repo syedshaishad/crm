@@ -67,6 +67,24 @@ class DemoModeTest extends TestCase
         $this->actingAs($demo)->delete('/trash/clients/1')->assertForbidden();
     }
 
+    public function test_demo_client_can_use_the_portal_but_not_change_its_password(): void
+    {
+        config(['demo.enabled' => true]);
+        $this->artisan('demo:reset')->assertExitCode(0);
+        $clientUser = \App\Models\ClientUser::where('email', config('demo.client_email'))->firstOrFail();
+        $this->assertNotNull($clientUser->client);
+
+        $this->post('/portal/login', [
+            'email' => config('demo.client_email'),
+            'password' => config('demo.client_password'),
+        ])->assertRedirect(route('portal.dashboard'));
+        $this->assertAuthenticatedAs($clientUser, 'client');
+
+        $this->actingAs($clientUser, 'client')
+            ->post('/portal/password', ['current_password' => config('demo.client_password'), 'password' => 'NewPass123!', 'password_confirmation' => 'NewPass123!'])
+            ->assertForbidden();
+    }
+
     public function test_demo_user_can_view_but_not_change_settings(): void
     {
         config(['demo.enabled' => true]);

@@ -57,6 +57,29 @@ class DemoServerSeeder extends Seeder
             ]);
         }
 
+        // Client-portal demo login, attached to the first seeded client, with
+        // a couple of requests so the portal's Requests page isn't empty.
+        $portalUser = \App\Models\ClientUser::updateOrCreate(
+            ['email' => (string) config('demo.client_email', 'client@demo.local')],
+            [
+                'client_id' => $clients[0]->id,
+                'name' => $clients[0]->name,
+                'password' => bcrypt((string) config('demo.client_password', 'Demo1234!')),
+                'is_active' => true,
+            ],
+        );
+        \App\Models\ClientRequest::firstOrCreate(
+            ['client_id' => $clients[0]->id, 'subject' => 'Homepage copy changes'],
+            [
+                'client_user_id' => $portalUser->id,
+                'body' => 'Could we update the homepage headline and add the new seasonal photos?',
+                'status' => 'open', 'priority' => 'normal', 'assigned_to' => $demo->id,
+                'messages' => [
+                    ['from' => 'client', 'author' => $clients[0]->name, 'body' => 'Could we update the homepage headline and add the new seasonal photos?', 'at' => now()->subDay()->toIso8601String()],
+                ],
+            ],
+        );
+
         foreach ([
             ['Website maintenance retainer', 'SRV-WEB-01', 15000, 18, '998313', 'MON'],
             ['Managed hosting (annual)', 'SRV-HOST-01', 24000, 18, '998315', 'NOS'],

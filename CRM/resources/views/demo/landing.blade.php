@@ -34,6 +34,12 @@
       Email: {{ config('demo.email', 'demo@demo.local') }}<br>
       Password: {{ config('demo.password', 'Demo1234!') }}
     </div>
+    <p style="margin-top:14px"><strong>Client portal demo</strong> — see the customer side too:</p>
+    <div class="creds">
+      Portal: {{ url('/portal/login') }}<br>
+      Email: {{ config('demo.client_email', 'client@demo.local') }}<br>
+      Password: {{ config('demo.client_password', 'Demo1234!') }}
+    </div>
     <form method="POST" action="{{ route('demo.login') }}">
       @csrf
       <button type="submit">Start the demo</button>

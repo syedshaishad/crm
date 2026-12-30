@@ -19,6 +19,19 @@ class DemoGuard
         if (! config('demo.enabled')) {
             return $next($request);
         }
+
+        // Client portal demo account: same read-only treatment — requests
+        // and replies are fine (they reset hourly), credential changes not.
+        // (Checked first: portal requests carry no web-guard user.)
+        $clientUser = auth('client')->user();
+        if ($clientUser && ($clientUser->email ?? null) === config('demo.client_email')) {
+            if ($request->route()?->getName() === 'portal.password.store') {
+                abort(403, 'This area is read-only in the live demo.');
+            }
+
+            return $next($request);
+        }
+
         $user = auth()->user();
         if (! $user || ($user->email ?? null) !== config('demo.email')) {
             return $next($request);

@@ -29,7 +29,7 @@ Route::middleware('installed')->prefix('portal')->name('portal.')->group(functio
         return redirect()->intended(route('portal.dashboard'));
     })->middleware(['guest:client', 'throttle:10,1'])->name('login.post');
 
-    Route::middleware(['auth:client', 'client.active', 'license'])->group(function () {
+    Route::middleware(['auth:client', 'client.active', 'license', 'demo.guard'])->group(function () {
         Route::get('/', [PortalController::class, 'dashboard'])->name('dashboard');
         Route::get('/invoices', [PortalController::class, 'invoices'])->name('invoices');
         Route::get('/proposals', [PortalController::class, 'proposals'])->name('proposals');
