@@ -3,7 +3,7 @@ import 'package:crm_mobile/core/auth_store.dart';
 import 'package:crm_mobile/core/models.dart';
 import 'package:crm_mobile/core/session.dart';
 import 'package:crm_mobile/main.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_core.dart';
@@ -130,7 +130,6 @@ void main() {
     // The dashboard surfaces come from the theme, not hardcoded white.
     final context = tester.element(find.textContaining('Welcome back, Ada'));
     expect(Theme.of(context).brightness, Brightness.dark);
-    expect(Theme.of(context).scaffoldBackgroundColor, const Color(0xFF101114));
 
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Clients')));
     await tester.pumpAndSettle();

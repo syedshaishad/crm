@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Brand colors and the shared theme. Kept in one place so the login gate,
 /// tabs and detail sheets all look like one product.

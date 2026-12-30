@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
 
 import 'core/app_state.dart';
@@ -9,7 +9,6 @@ import 'theme/theme.dart';
 import 'ui/app_scope.dart';
 import 'ui/home_screen.dart';
 import 'ui/login_screen.dart';
-import 'ui/theme.dart' as app_theme;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,10 +33,11 @@ class CrmApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           supportedLocales: FLocalizations.supportedLocales,
           localizationsDelegates: const [...FLocalizations.localizationsDelegates],
-          // Material widgets keep our theme (heightened with the preset
-          // fonts); Forui widgets read the exact amjled FThemeData below.
-          theme: app_theme.buildTheme(Brightness.light),
-          darkTheme: app_theme.buildTheme(Brightness.dark),
+          // The generated amjled preset, approximated as a Material theme
+          // (material_ui), so every Material widget wears the preset look;
+          // Forui widgets read the exact FThemeData via the builder.
+          theme: lightTheme.toApproximateMaterialTheme(),
+          darkTheme: darkTheme.toApproximateMaterialTheme(),
           themeMode: state.themeMode,
           builder: (context, child) => FTheme(
             data: Theme.brightnessOf(context) == Brightness.light ? lightTheme : darkTheme,
