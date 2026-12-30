@@ -74,10 +74,11 @@ class DemoModeTest extends TestCase
         $clientUser = \App\Models\ClientUser::where('email', config('demo.client_email'))->firstOrFail();
         $this->assertNotNull($clientUser->client);
 
-        $this->post('/portal/login', [
-            'email' => config('demo.client_email'),
-            'password' => config('demo.client_password'),
-        ])->assertRedirect(route('portal.dashboard'));
+        $this->withSession(['url.intended' => '/'])
+            ->post('/portal/login', [
+                'email' => config('demo.client_email'),
+                'password' => config('demo.client_password'),
+            ])->assertRedirect(route('portal.dashboard'));
         $this->assertAuthenticatedAs($clientUser, 'client');
 
         $this->actingAs($clientUser, 'client')

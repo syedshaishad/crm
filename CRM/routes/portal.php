@@ -26,7 +26,9 @@ Route::middleware('installed')->prefix('portal')->name('portal.')->group(functio
         Auth::guard('client')->login($user, $r->boolean('remember'));
         $r->session()->regenerate();
 
-        return redirect()->intended(route('portal.dashboard'));
+        // Explicit dashboard, never intended(): a stale staff intended URL
+        // (e.g. "/") would bounce the client straight to the main login.
+        return redirect()->route('portal.dashboard');
     })->middleware(['guest:client', 'throttle:10,1'])->name('login.post');
 
     Route::middleware(['auth:client', 'client.active', 'license', 'demo.guard'])->group(function () {
